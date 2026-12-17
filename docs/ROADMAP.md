@@ -1,0 +1,13 @@
+# Roadmap
+- [x] 1. Agents, skills, steering
+- [ ] 2. Workspace scaffold (client, server, shared), CI
+- [ ] 3. Server: WebSocket join, state relay, /health
+- [ ] 4. Client: 3D town, movement, camera
+- [ ] 5. Avatar creator (name, age, gender, colors, clothes), localStorage
+- [ ] 6. Multiplayer sync with interpolation
+- [ ] 7. Vehicles: cycle, bike, car, skates
+- [ ] 8. Proximity voice (WebRTC), mute, mic button
+- [ ] 9. Minimap
+- [ ] 10. Games: tag, ludo
+- [ ] 11. Docker + deploy docs
+- [ ] 12. E2E tests, polish
