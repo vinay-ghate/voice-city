@@ -1,3 +1,28 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Voice City</title></head>
-<body><div id="app"></div><script type="module" src="/src/main.ts"></script></body></html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#dde5e6">
+  <title>Voice City</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='4' fill='%238aa28f'/%3E%3C/svg%3E">
+</head>
+<body>
+  <canvas id="scene"></canvas>
+  <div id="hud">
+    <div class="corner tl"><button id="me" class="chip" title="Edit your avatar"><span id="meName"></span><small id="meMeta"></small></button></div>
+    <div class="corner tr">
+      <button id="btnPeople">People <b id="count">1</b></button>
+      <button id="btnMic" aria-pressed="false"><i class="dot"></i><span>Mic off</span></button>
+    </div>
+    <div class="corner bl"><button id="btnGames">Games</button></div>
+    <div id="vehicles" class="bar" role="group" aria-label="Vehicle"></div>
+    <canvas id="minimap" width="320" height="320" aria-label="Minimap"></canvas>
+    <div id="joystick" hidden><div class="knob"></div></div>
+    <aside id="panel" hidden><header><h2 id="panelTitle"></h2><button id="panelClose" aria-label="Close">Close</button></header><div id="panelBody"></div></aside>
+    <div id="toast" role="status" aria-live="polite"></div>
+    <div id="status" class="status" hidden></div>
+  </div>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
