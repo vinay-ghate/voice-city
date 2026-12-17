@@ -1,16 +1,21 @@
 import './style.css';
-import { COLLIDERS, MoveState, VEHICLES, VehicleKind, randomSpawn, stepMovement } from '@vc/shared';
+import { COLLIDERS, GameView, IceServer, MoveState, ServerMsg, VEHICLES, VehicleKind, randomSpawn, stepMovement } from '@vc/shared';
 import { createWorld, ChaseCamera } from './scene';
 import { PlayerModel } from './models';
 import { Input } from './input';
 import { loadProfile, saveProfile } from './profile';
 import { Hud } from './ui';
 import { renderEditor } from './editor';
+import { Net } from './net';
+import { Remotes } from './remote';
+import { Minimap } from './minimap';
+import { renderPeople } from './people';
 
 const { profile, isNew } = loadProfile();
 const hud = new Hud();
 const world = createWorld(document.getElementById('scene') as HTMLCanvasElement);
 const cam = new ChaseCamera();
+const minimap = new Minimap(hud.minimap);
 
 const sp = randomSpawn();
 const me: MoveState = { x: sp.x, z: sp.z, ry: Math.random() * Math.PI * 2, speed: 0 };
@@ -18,24 +23,80 @@ const myModel = new PlayerModel(profile.avatar, profile.vehicle);
 world.scene.add(myModel.root);
 cam.yaw = me.ry;
 
+const remotes = new Remotes(world.scene);
+const muted = new Set<string>();
+let selfId: string | null = null;
+let ice: IceServer[] = [];
+let games: GameView[] = [];
+let avatarTimer = 0;
+
+const refreshCount = () => hud.setCount(1 + remotes.map.size);
+
 function setVehicle(k: VehicleKind) {
   profile.vehicle = k; myModel.setVehicle(k); hud.setVehicle(k); saveProfile(profile);
 }
 function setAvatar(a: typeof profile.avatar) {
   profile.avatar = a; myModel.setAvatar(a); hud.setMe(a); saveProfile(profile);
+  clearTimeout(avatarTimer); avatarTimer = window.setTimeout(() => net.send({ t: 'avatar', avatar: a }), 300);
 }
+
+function onMsg(m: ServerMsg) {
+  const now = performance.now();
+  switch (m.t) {
+    case 'welcome':
+      selfId = m.id; ice = m.ice; games = m.games;
+      remotes.clear();
+      for (const p of m.players) {
+        if (p.id === m.id) { me.x = p.state.x; me.z = p.state.z; me.speed = 0; }
+        else remotes.add(p, now);
+      }
+      sendState(true);
+      refreshCount();
+      break;
+    case 'joined': remotes.add(m.player, now); refreshCount(); break;
+    case 'left': remotes.remove(m.id); muted.delete(m.id); refreshCount(); break;
+    case 'snap': remotes.snap(m.p, selfId, now); break;
+    case 'avatar': remotes.setAvatar(m.id, m.avatar); break;
+    case 'games': games = m.list; break;
+    case 'game': games = [...games.filter((g) => g.id !== m.game.id), m.game]; break;
+    case 'error': hud.toast(m.msg); break;
+    default: break;
+  }
+}
+
+const net = new Net(Net.defaultUrl(), {
+  hello: () => ({ t: 'join', avatar: profile.avatar }),
+  onMsg,
+  onStatus: (s) => {
+    hud.setStatus(s === 'online' ? null : s === 'connecting' ? 'Connecting...' : 'Offline, reconnecting...');
+    if (s !== 'online') { remotes.clear(); selfId = null; refreshCount(); }
+  },
+});
 
 hud.buildVehicleBar(setVehicle);
 hud.setVehicle(profile.vehicle);
 hud.setMe(profile.avatar);
 hud.on('me', () => hud.togglePanel('editor', 'Your avatar', (body) => renderEditor(body, profile.avatar, setAvatar)));
+const speaking = (_id: string) => false;
+const peoplePanel = () => hud.openPanel('people', 'People nearby', (b) => renderPeople(b, remotes.map, me, muted, speaking, (id) => { muted.has(id) ? muted.delete(id) : muted.add(id); peoplePanel(); }));
+hud.on('btnPeople', () => (hud.panelId === 'people' ? hud.closePanel() : peoplePanel()));
 if (isNew) hud.toast(`Welcome, ${profile.avatar.name}. Click your name to customize.`, 4500);
 
 const input = new Input(world.renderer.domElement, {
   onVehicle: setVehicle, onMic: () => {}, onRotate: (a, b) => cam.rotate(a, b), onZoom: (d) => cam.zoom(d),
 }, hud.joystick);
 
-let last = performance.now();
+let sentAt = 0, sentX = NaN, sentZ = NaN, sentRy = NaN, sentV = '';
+function sendState(force = false) {
+  const now = performance.now();
+  const changed = Math.abs(me.x - sentX) > 0.02 || Math.abs(me.z - sentZ) > 0.02 || Math.abs(me.ry - sentRy) > 0.02 || profile.vehicle !== sentV;
+  if (!force && now - sentAt < 66) return;
+  if (!force && !changed && now - sentAt < 1000) return;
+  sentAt = now; sentX = me.x; sentZ = me.z; sentRy = me.ry; sentV = profile.vehicle;
+  net.send({ t: 'state', state: { x: me.x, z: me.z, ry: me.ry, v: profile.vehicle, s: me.speed } });
+}
+
+let last = performance.now(), mapAt = 0, peopleAt = 0;
 const vec = { dx: 0, dz: 0 };
 function frame(now: number) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
@@ -44,16 +105,23 @@ function frame(now: number) {
   myModel.root.position.set(me.x, 0, me.z);
   myModel.root.rotation.y = me.ry;
   myModel.animate(me.speed, dt);
+  remotes.update(now, dt);
+  sendState();
   cam.update(world.camera, me.x, me.z, dt);
   world.render();
+  if (now - mapAt > 66) { mapAt = now; minimap.draw(me.x, me.z, cam.yaw, me.ry, remotes.map.values(), profile.avatar.top); }
+  if (now - peopleAt > 1000) { peopleAt = now; if (hud.panelId === 'people') peoplePanel(); }
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
+net.start();
 
 // Debug and test hook
 (window as unknown as { __vc: unknown }).__vc = {
-  me, get vehicle() { return profile.vehicle; }, get avatar() { return profile.avatar; },
-  colliders: COLLIDERS, setYaw(y: number) { cam.yaw = y; },
+  me, colliders: COLLIDERS, setYaw(y: number) { cam.yaw = y; },
+  get vehicle() { return profile.vehicle; }, get avatar() { return profile.avatar; },
+  get id() { return selfId; }, get minimapCount() { return minimap.drawn; }, get online() { return net.status === 'online'; }, get ice() { return ice; }, get games() { return games; },
+  players: () => [...remotes.map.values()].map((r) => ({ id: r.id, name: r.avatar.name, age: r.avatar.age, gender: r.avatar.gender, x: r.pose.x, z: r.pose.z, v: r.v })),
   teleport(x: number, z: number) { me.x = x; me.z = z; me.speed = 0; },
 };
 
