@@ -10,6 +10,8 @@ import { Net } from './net';
 import { Remotes } from './remote';
 import { Minimap } from './minimap';
 import { renderPeople } from './people';
+import { VoiceManager } from './voice';
+import { DROP_RADIUS } from './voicePlan';
 
 const { profile, isNew } = loadProfile();
 const hud = new Hud();
@@ -26,6 +28,12 @@ cam.yaw = me.ry;
 const remotes = new Remotes(world.scene);
 const muted = new Set<string>();
 let selfId: string | null = null;
+const voice = new VoiceManager({
+  send: (to, data) => net.send({ t: 'signal', to, data }),
+  selfId: () => selfId,
+  ice: () => ice,
+  allow: (id) => { const r = remotes.map.get(id); return !!r && Math.hypot(r.pose.x - me.x, r.pose.z - me.z) <= DROP_RADIUS; },
+});
 let ice: IceServer[] = [];
 let games: GameView[] = [];
 let avatarTimer = 0;
@@ -54,7 +62,8 @@ function onMsg(m: ServerMsg) {
       refreshCount();
       break;
     case 'joined': remotes.add(m.player, now); refreshCount(); break;
-    case 'left': remotes.remove(m.id); muted.delete(m.id); refreshCount(); break;
+    case 'left': remotes.remove(m.id); muted.delete(m.id); voice.closePeer(m.id); refreshCount(); break;
+    case 'signal': void voice.onSignal(m.from, m.data); break;
     case 'snap': remotes.snap(m.p, selfId, now); break;
     case 'avatar': remotes.setAvatar(m.id, m.avatar); break;
     case 'games': games = m.list; break;
@@ -69,7 +78,7 @@ const net = new Net(Net.defaultUrl(), {
   onMsg,
   onStatus: (s) => {
     hud.setStatus(s === 'online' ? null : s === 'connecting' ? 'Connecting...' : 'Offline, reconnecting...');
-    if (s !== 'online') { remotes.clear(); selfId = null; refreshCount(); }
+    if (s !== 'online') { voice.closeAll(); remotes.clear(); selfId = null; refreshCount(); }
   },
 });
 
@@ -77,13 +86,20 @@ hud.buildVehicleBar(setVehicle);
 hud.setVehicle(profile.vehicle);
 hud.setMe(profile.avatar);
 hud.on('me', () => hud.togglePanel('editor', 'Your avatar', (body) => renderEditor(body, profile.avatar, setAvatar)));
-const speaking = (_id: string) => false;
+const speaking = (id: string) => voice.speaking(id);
+async function toggleMic() {
+  if (voice.micOn) { await voice.setMic(false); hud.setMic(false); return; }
+  hud.setMic(false, 'Starting...');
+  try { await voice.setMic(true); hud.setMic(true); }
+  catch (e) { hud.setMic(false); hud.toast(e instanceof Error && e.name === 'NotAllowedError' ? 'Microphone permission was denied. Allow it in your browser to talk.' : e instanceof Error ? e.message : 'Microphone unavailable', 4500); }
+}
+hud.on('btnMic', () => { void toggleMic(); });
 const peoplePanel = () => hud.openPanel('people', 'People nearby', (b) => renderPeople(b, remotes.map, me, muted, speaking, (id) => { muted.has(id) ? muted.delete(id) : muted.add(id); peoplePanel(); }));
 hud.on('btnPeople', () => (hud.panelId === 'people' ? hud.closePanel() : peoplePanel()));
 if (isNew) hud.toast(`Welcome, ${profile.avatar.name}. Click your name to customize.`, 4500);
 
 const input = new Input(world.renderer.domElement, {
-  onVehicle: setVehicle, onMic: () => {}, onRotate: (a, b) => cam.rotate(a, b), onZoom: (d) => cam.zoom(d),
+  onVehicle: setVehicle, onMic: () => { void toggleMic(); }, onRotate: (a, b) => cam.rotate(a, b), onZoom: (d) => cam.zoom(d),
 }, hud.joystick);
 
 let sentAt = 0, sentX = NaN, sentZ = NaN, sentRy = NaN, sentV = '';
@@ -96,7 +112,7 @@ function sendState(force = false) {
   net.send({ t: 'state', state: { x: me.x, z: me.z, ry: me.ry, v: profile.vehicle, s: me.speed } });
 }
 
-let last = performance.now(), mapAt = 0, peopleAt = 0;
+let last = performance.now(), mapAt = 0, peopleAt = 0, voiceAt = 0;
 const vec = { dx: 0, dz: 0 };
 function frame(now: number) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
@@ -110,6 +126,7 @@ function frame(now: number) {
   cam.update(world.camera, me.x, me.z, dt);
   world.render();
   if (now - mapAt > 66) { mapAt = now; minimap.draw(me.x, me.z, cam.yaw, me.ry, remotes.map.values(), profile.avatar.top); }
+  if (now - voiceAt > 100) { voiceAt = now; voice.update(me, [...remotes.map.values()].map((r) => ({ id: r.id, x: r.pose.x, z: r.pose.z })), muted, now); }
   if (now - peopleAt > 1000) { peopleAt = now; if (hud.panelId === 'people') peoplePanel(); }
   requestAnimationFrame(frame);
 }
@@ -120,8 +137,11 @@ net.start();
 (window as unknown as { __vc: unknown }).__vc = {
   me, colliders: COLLIDERS, setYaw(y: number) { cam.yaw = y; },
   get vehicle() { return profile.vehicle; }, get avatar() { return profile.avatar; },
+  voice: { info: () => voice.info(), received: (id: string) => voice.received(id), get micOn() { return voice.micOn; } },
+  mute(id: string, on: boolean) { if (on) muted.add(id); else muted.delete(id); },
   get id() { return selfId; }, get minimapCount() { return minimap.drawn; }, get online() { return net.status === 'online'; }, get ice() { return ice; }, get games() { return games; },
   players: () => [...remotes.map.values()].map((r) => ({ id: r.id, name: r.avatar.name, age: r.avatar.age, gender: r.avatar.gender, x: r.pose.x, z: r.pose.z, v: r.v })),
   teleport(x: number, z: number) { me.x = x; me.z = z; me.speed = 0; },
 };
+
 
