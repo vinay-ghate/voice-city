@@ -12,6 +12,7 @@ import { Minimap } from './minimap';
 import { renderPeople } from './people';
 import { VoiceManager } from './voice';
 import { DROP_RADIUS } from './voicePlan';
+import { gameChip, myGame, renderGames } from './games';
 
 const { profile, isNew } = loadProfile();
 const hud = new Hud();
@@ -48,6 +49,23 @@ function setAvatar(a: typeof profile.avatar) {
   clearTimeout(avatarTimer); avatarTimer = window.setTimeout(() => net.send({ t: 'avatar', avatar: a }), 300);
 }
 
+let lastStatus = '', lastIt = '';
+const chip = document.getElementById('gamechip')!;
+function gamesChanged() {
+  const g = myGame(games, selfId);
+  const text = gameChip(g);
+  chip.hidden = !text; chip.textContent = text ?? '';
+  const st = g ? g.status : '';
+  if (g && st === 'playing' && lastStatus !== 'playing') gamesPanel();
+  else if (hud.panelId === 'games') gamesPanel();
+  lastStatus = st;
+  const it = g?.tag && !g.tag.ended ? g.tag.it ?? '' : '';
+  if (it && it !== lastIt && it === selfId) hud.toast('You are it! Catch someone.');
+  lastIt = it;
+}
+const gamesPanel = () => hud.openPanel('games', 'Games', (b) => renderGames(b, { games, selfId, send: (a) => net.send({ t: 'game', a }) }));
+hud.on('btnGames', () => (hud.panelId === 'games' ? hud.closePanel() : gamesPanel()));
+
 function onMsg(m: ServerMsg) {
   const now = performance.now();
   switch (m.t) {
@@ -66,8 +84,8 @@ function onMsg(m: ServerMsg) {
     case 'signal': void voice.onSignal(m.from, m.data); break;
     case 'snap': remotes.snap(m.p, selfId, now); break;
     case 'avatar': remotes.setAvatar(m.id, m.avatar); break;
-    case 'games': games = m.list; break;
-    case 'game': games = [...games.filter((g) => g.id !== m.game.id), m.game]; break;
+    case 'games': games = m.list; gamesChanged(); break;
+    case 'game': games = [...games.filter((g) => g.id !== m.game.id), m.game]; gamesChanged(); break;
     case 'error': hud.toast(m.msg); break;
     default: break;
   }
@@ -143,5 +161,6 @@ net.start();
   players: () => [...remotes.map.values()].map((r) => ({ id: r.id, name: r.avatar.name, age: r.avatar.age, gender: r.avatar.gender, x: r.pose.x, z: r.pose.z, v: r.v })),
   teleport(x: number, z: number) { me.x = x; me.z = z; me.speed = 0; },
 };
+
 
 
