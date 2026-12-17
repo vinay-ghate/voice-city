@@ -1,0 +1,77 @@
+import { test, expect, Browser, Page } from '@playwright/test';
+import { voiceGain } from '../packages/shared/src/voice';
+
+async function player(browser: Browser, name: string): Promise<Page> {
+  const ctx = await browser.newContext({ permissions: ['microphone'] });
+  const page = await ctx.newPage();
+  await page.addInitScript((n) => {
+    if (!localStorage.getItem('vc.profile.v1')) localStorage.setItem('vc.profile.v1', JSON.stringify({ avatar: { name: n, age: 30, gender: 'male' }, vehicle: 'walk' }));
+  }, name);
+  await page.goto('/');
+  await page.waitForFunction(() => (window as any).__vc?.online && (window as any).__vc.id);
+  return page;
+}
+const info = (p: Page) => p.evaluate(() => (window as any).__vc.voice.info());
+const id = (p: Page) => p.evaluate(() => (window as any).__vc.id as string);
+const place = (p: Page, x: number, z: number) => p.evaluate(([x, z]) => (window as any).__vc.teleport(x, z), [x, z]);
+const close = (...ps: Page[]) => Promise.all(ps.map((p) => p.context().close()));
+
+test('mic button toggles and permission denial is handled', async ({ page, browser }) => {
+  await page.goto('/'); await page.waitForFunction(() => (window as any).__vc?.online);
+  await page.click('#btnMic');
+  await expect(page.locator('#btnMic')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#btnMic span')).toHaveText('Mic on');
+  await page.keyboard.press('m');
+  await expect(page.locator('#btnMic')).toHaveAttribute('aria-pressed', 'false');
+  const ctx = await browser.newContext({ permissions: [] });
+  const denied = await ctx.newPage();
+  await denied.addInitScript(() => { navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('no', 'NotAllowedError')); });
+  await denied.goto('/'); await denied.click('#btnMic');
+  await expect(denied.locator('#toast')).toContainText('permission');
+  await expect(denied.locator('#btnMic')).toHaveAttribute('aria-pressed', 'false');
+  await ctx.close();
+});
+
+test('nearby people hear each other, volume falls with distance, far people are not connected', async ({ browser }) => {
+  const a = await player(browser, 'Alice'), b = await player(browser, 'Bob'), c = await player(browser, 'Cara');
+  const [aId, bId, cId] = [await id(a), await id(b), await id(c)];
+  await place(a, -20, -20); await place(b, -14, -20); await place(c, 80, 80);
+  await b.click('#btnMic');                      // only Bob talks
+  await expect.poll(async () => (await info(a)).map((p: any) => p.id), { timeout: 20000 }).toEqual([bId]);
+  await expect.poll(async () => (await info(a))[0]?.state, { timeout: 20000 }).toBe('connected');
+  expect(await info(c)).toEqual([]);              // Cara is far away: no voice connection at all
+  // Alice hears Bob (audio bytes arrive) even though her own mic is off
+  await expect.poll(() => a.evaluate((i) => (window as any).__vc.voice.received(i), bId), { timeout: 20000 }).toBeGreaterThan(500);
+  // Bob does not receive audio from Alice, whose mic is off
+  expect(await b.evaluate((i) => (window as any).__vc.voice.received(i), aId)).toBeLessThan(500);
+  // volume at 6 units, then 14 units
+  await expect.poll(async () => (await info(a))[0].gain, { timeout: 5000 }).toBeCloseTo(voiceGain(6), 1);
+  await place(b, -6, -20);
+  await expect.poll(async () => (await info(a))[0].gain, { timeout: 5000 }).toBeCloseTo(voiceGain(14), 1);
+  const near = voiceGain(6), far = voiceGain(14);
+  expect(far).toBeLessThan(near);
+  // beyond voice radius but inside the connection radius: connected, silent
+  await place(b, 4, -20);
+  await expect.poll(async () => (await info(a))[0].gain, { timeout: 5000 }).toBe(0);
+  // very far: connection closed
+  await place(b, 60, -20);
+  await expect.poll(async () => (await info(a)).length, { timeout: 10000 }).toBe(0);
+  // Cara walks over: connection opens
+  await place(b, -14, -20); await place(c, -20, -8);
+  await expect.poll(async () => (await info(a)).map((p: any) => p.id).sort(), { timeout: 20000 }).toEqual([bId, cId].sort());
+  await close(a, b, c);
+});
+
+test('muting a person silences them locally', async ({ browser }) => {
+  const a = await player(browser, 'Alice'), b = await player(browser, 'Bob');
+  const bId = await id(b);
+  await place(a, -20, -20); await place(b, -17, -20);
+  await b.click('#btnMic');
+  await expect.poll(async () => (await info(a))[0]?.gain, { timeout: 20000 }).toBeGreaterThan(0.5);
+  await a.click('#btnPeople');
+  await a.locator(`[data-mute="${bId}"]`).click();
+  await expect.poll(async () => (await info(a))[0].gain, { timeout: 5000 }).toBe(0);
+  await a.locator(`[data-mute="${bId}"]`).click();
+  await expect.poll(async () => (await info(a))[0].gain, { timeout: 5000 }).toBeGreaterThan(0.5);
+  await close(a, b);
+});
