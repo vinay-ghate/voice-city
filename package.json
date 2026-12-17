@@ -1,21 +1,21 @@
 {
-  "name": "voice-city",
-  "private": true,
-  "type": "module",
-  "workspaces": ["packages/*"],
-  "scripts": {
-    "dev:server": "npm run dev -w @vc/server",
-    "dev:client": "npm run dev -w @vc/client",
-    "build": "npm run build -w @vc/client",
-    "start": "npm run start -w @vc/server",
-    "test": "vitest run",
-    "typecheck": "tsc --noEmit -p tsconfig.json"
-  },
-  "devDependencies": {
-    "typescript": "^5.6.0",
-    "vitest": "^2.1.0",
-    "tsx": "^4.19.0",
-    "@types/node": "^22.0.0"
-  }
+    "name":  "voice-city",
+    "private":  true,
+    "type":  "module",
+    "workspaces":  [
+                       "packages/*"
+                   ],
+    "scripts":  {
+                    "dev:server":  "npm run dev -w @vc/server",
+                    "dev:client":  "npm run dev -w @vc/client",
+                    "build":  "npm run build -w @vc/client",
+                    "start":  "npm run start -w @vc/server",
+                    "test":  "vitest run",
+                    "typecheck":  "tsc --noEmit -p tsconfig.json"
+                },
+    "devDependencies":  {
+                            "typescript":  "^5.6.0",
+                            "vitest":  "^2.1.0",
+                            "@types/node":  "^22.0.0"
+                        }
 }
-
