@@ -1,13 +1,21 @@
 # Roadmap
+
 - [x] 1. Agents, skills, steering
-- [ ] 2. Workspace scaffold (client, server, shared), CI
-- [ ] 3. Server: WebSocket join, state relay, /health
-- [ ] 4. Client: 3D town, movement, camera
-- [ ] 5. Avatar creator (name, age, gender, colors, clothes), localStorage
-- [ ] 6. Multiplayer sync with interpolation
-- [ ] 7. Vehicles: cycle, bike, car, skates
-- [ ] 8. Proximity voice (WebRTC), mute, mic button
-- [ ] 9. Minimap
-- [ ] 10. Games: tag, ludo
-- [ ] 11. Docker + deploy docs
-- [ ] 12. E2E tests, polish
+- [x] 2. Workspace scaffold, CI
+- [x] 3. Server: WebSocket join, state relay, /health
+- [x] 4. Client: 3D town, movement, camera
+- [x] 5. Avatar creator (name, age, gender, colors, clothes), localStorage
+- [x] 6. Multiplayer sync with interpolation
+- [x] 7. Vehicles: cycle, bike, car, skates
+- [x] 8. Proximity voice (WebRTC), mute, mic button
+- [x] 9. Minimap and People list
+- [x] 10. Games: Tag, Ludo
+- [x] 11. Docker, HTTPS profile, deploy docs
+- [ ] 12. Final pass: full test run, polish
+
+## Next (scaling)
+- Send snapshots only for nearby players (interest management) and shard the city across processes.
+- Player cap and queueing per shard.
+- TURN server in the default compose file.
+- More games (board games, racing).
+- Spatial (left/right) voice panning, speaking indicator over avatars.
