@@ -51,13 +51,25 @@ label.row > input[type='range'] { accent-color: var(--sage); }
 #toast.show { opacity: 1; }
 .status { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); background: var(--sand); border: 1px solid var(--line); border-radius: 10px; padding: 6px 12px; font-size: 13px; }
 /* games */
-.board { display: grid; grid-template-columns: repeat(15, 1fr); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; aspect-ratio: 1; }
+.board { display: grid; grid-template-columns: repeat(15, 1fr); grid-template-rows: repeat(15, 1fr); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; aspect-ratio: 1; }
 .cell { background: #fbf8f1; position: relative; }
 .cell.track { background: #fff; } .cell.safe { background: var(--sand); }
 .cell.c0 { background: #dfe8dd; } .cell.c1 { background: #dce6ee; } .cell.c2 { background: #efe6c9; } .cell.c3 { background: #eadad3; }
-.tok { position: absolute; inset: 12%; border-radius: 50%; border: 2px solid rgba(61, 72, 82, 0.5); display: grid; place-items: center; font-size: 10px; font-weight: 700; padding: 0; min-height: 0; }
+.tok { width: 80%; height: 80%; justify-self: center; align-self: center; border-radius: 50%; border: 2px solid rgba(61, 72, 82, 0.5); display: grid; place-items: center; font-size: 10px; font-weight: 700; padding: 0; min-height: 0; }
 .tok.t0 { background: #8aa28f; } .tok.t1 { background: #7c93a8; } .tok.t2 { background: #c7b27a; } .tok.t3 { background: #b59a8f; }
 .tok.can { box-shadow: 0 0 0 3px var(--ink); cursor: pointer; }
 .die { font-size: 28px; font-weight: 700; width: 56px; height: 56px; display: grid; place-items: center; background: #fff; border: 1px solid var(--line); border-radius: 12px; }
 @media (max-width: 600px) { .bar button kbd { display: none; } .bar button { padding: 8px 9px; } #minimap { width: 110px; height: 110px; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+#gamechip { top: 52px; }
+.board .cell.track { background: #fff; }
+.board .cell.safe { background: var(--sand); }
+.board .cell.c0 { background: #dfe8dd; } .board .cell.c1 { background: #dce6ee; } .board .cell.c2 { background: #efe6c9; } .board .cell.c3 { background: #eadad3; }
+.tok:disabled { opacity: 1; cursor: default; }
+
+
+.board .cell { min-width: 0; min-height: 0; }
+.tok { aspect-ratio: 1; min-width: 0; line-height: 1; }
+
+.board { max-width: 290px; margin: 0 auto; width: 100%; }
