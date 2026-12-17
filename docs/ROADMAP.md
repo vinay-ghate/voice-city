@@ -11,7 +11,7 @@
 - [x] 9. Minimap and People list
 - [x] 10. Games: Tag, Ludo
 - [x] 11. Docker, HTTPS profile, deploy docs
-- [ ] 12. Final pass: full test run, polish
+- [x] 12. Final pass: fresh-clone install, full unit and e2e run, CI green
 
 ## Next (scaling)
 - Send snapshots only for nearby players (interest management) and shard the city across processes.
@@ -19,3 +19,4 @@
 - TURN server in the default compose file.
 - More games (board games, racing).
 - Spatial (left/right) voice panning, speaking indicator over avatars.
+
