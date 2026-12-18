@@ -5,7 +5,7 @@ interface Peer {
   id: string; pc: RTCPeerConnection; sender: RTCRtpSender | null; initiator: boolean;
   pending: RTCIceCandidateInit[]; hasRemote: boolean;
   gain: GainNode | null; analyser: AnalyserNode | null; el: HTMLAudioElement | null;
-  level: number; gainValue: number; createdAt: number;
+  level: number; gainValue: number; createdAt: number; path: 'element' | 'webaudio'; receiver: RTCRtpReceiver | null;
 }
 export interface VoiceOptions {
   send: (to: string, data: VoiceSignal) => void;
@@ -16,6 +16,8 @@ export interface VoiceOptions {
 }
 
 const SPEAK_LEVEL = 0.015;
+/** Can this browser change loudness through element.volume? (iOS Safari cannot.) */
+const VOLUME_WORKS = (() => { try { const a = new Audio(); a.volume = 0.5; return a.volume === 0.5; } catch { return false; } })();
 
 /** Proximity voice: audio peer connections only to nearby players, volume from distance. */
 export class VoiceManager {
@@ -49,7 +51,7 @@ export class VoiceManager {
     }
     if (this.micOn) return;
     if (!navigator.mediaDevices?.getUserMedia) throw new Error('Microphone needs a secure (HTTPS) connection');
-    const s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false });
+    const s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1, latency: { ideal: 0.01 } } as MediaTrackConstraints, video: false });
     this.stream = s; this.track = s.getAudioTracks()[0];
     this.micOn = true;
     void this.audio().resume();
@@ -57,13 +59,13 @@ export class VoiceManager {
   }
 
   private createPeer(id: string, initiator: boolean): Peer {
-    const pc = new RTCPeerConnection({ iceServers: this.o.ice() as RTCIceServer[] });
+    const pc = new RTCPeerConnection({ iceServers: this.o.ice() as RTCIceServer[], iceCandidatePoolSize: 2 });
     // The offering side creates the audio transceiver; the answering side uses the one created by the offer.
     const tr = initiator ? pc.addTransceiver('audio', { direction: 'sendrecv' }) : null;
     if (tr && this.track) void tr.sender.replaceTrack(this.track);
-    const peer: Peer = { id, pc, sender: tr ? tr.sender : null, initiator, pending: [], hasRemote: false, gain: null, analyser: null, el: null, level: 0, gainValue: 0, createdAt: performance.now() };
+    const peer: Peer = { id, pc, sender: tr ? tr.sender : null, initiator, pending: [], hasRemote: false, gain: null, analyser: null, el: null, level: 0, gainValue: 0, createdAt: performance.now(), path: 'element', receiver: null };
     pc.onicecandidate = (e) => { if (e.candidate) this.o.send(id, { k: 'ice', c: e.candidate.toJSON() }); };
-    pc.ontrack = (e) => this.attach(peer, e.streams[0] ?? new MediaStream([e.track]));
+    pc.ontrack = (e) => { peer.receiver = e.receiver; this.tune(e.receiver); this.attach(peer, e.streams[0] ?? new MediaStream([e.track])); };
     pc.onconnectionstatechange = () => {
       if (pc.connectionState === 'failed' || pc.connectionState === 'closed') {
         if (this.peers.get(id) === peer) { this.closePeer(id); this.cooldown.set(id, performance.now() + 3000); }
@@ -74,17 +76,31 @@ export class VoiceManager {
     return peer;
   }
 
-  private attach(p: Peer, stream: MediaStream) {
-    const ctx = this.audio();
-    // Chrome only delivers remote WebRTC audio to Web Audio if the stream is also attached to a media element.
-    const el = new Audio(); el.srcObject = stream; el.muted = true; void el.play().catch(() => {});
-    const src = ctx.createMediaStreamSource(stream);
-    const gain = ctx.createGain(); gain.gain.value = p.gainValue;
-    const analyser = ctx.createAnalyser(); analyser.fftSize = 1024;
-    src.connect(analyser); src.connect(gain); gain.connect(ctx.destination);
-    p.gain = gain; p.analyser = analyser; p.el = el;
+  /** Ask the browser for the smallest playout buffer so speech arrives with as little delay as possible. */
+  private tune(r: RTCRtpReceiver) {
+    const x = r as unknown as { jitterBufferTarget?: number | null; playoutDelayHint?: number };
+    try { if ('jitterBufferTarget' in x) x.jitterBufferTarget = 0; } catch { /* unsupported */ }
+    try { if ('playoutDelayHint' in x) x.playoutDelayHint = 0; } catch { /* unsupported */ }
   }
 
+  private attach(p: Peer, stream: MediaStream) {
+    const ctx = this.audio();
+    const el = new Audio(); el.srcObject = stream;
+    p.el = el;
+    const analyser = ctx.createAnalyser(); analyser.fftSize = 1024;
+    const src = ctx.createMediaStreamSource(stream);
+    src.connect(analyser);
+    p.analyser = analyser;
+    if (VOLUME_WORKS) {
+      // Fast path: play straight from the element and control loudness with element.volume (no extra Web Audio hop).
+      p.path = 'element'; el.volume = p.gainValue; void el.play().catch(() => {});
+    } else {
+      // Browsers that ignore element.volume (iOS): route through a GainNode instead.
+      p.path = 'webaudio'; el.muted = true; void el.play().catch(() => {});
+      const gain = ctx.createGain(); gain.gain.value = p.gainValue;
+      src.connect(gain); gain.connect(ctx.destination); p.gain = gain;
+    }
+  }
   private async offer(p: Peer) {
     try {
       const o = await p.pc.createOffer();
@@ -150,6 +166,7 @@ export class VoiceManager {
       const g = !o || muted.has(p.id) ? 0 : voiceGain(Math.hypot(o.x - me.x, o.z - me.z));
       p.gainValue = g;
       if (p.gain) p.gain.gain.setTargetAtTime(g, this.audio().currentTime, 0.05);
+      else if (p.el && p.path === 'element') p.el.volume = g;
       if (p.analyser) {
         p.analyser.getFloatTimeDomainData(this.buf);
         let sum = 0; for (let i = 0; i < this.buf.length; i++) sum += this.buf[i] * this.buf[i];
@@ -159,7 +176,9 @@ export class VoiceManager {
   }
 
   speaking(id: string): boolean { const p = this.peers.get(id); return !!p && p.gainValue > 0 && p.level > SPEAK_LEVEL; }
-  info() { return [...this.peers.values()].map((p) => ({ id: p.id, state: p.pc.connectionState, gain: p.gainValue, level: p.level })); }
+  info() {
+    return [...this.peers.values()].map((p) => ({ id: p.id, state: p.pc.connectionState, gain: p.gainValue, level: p.level, path: p.path, jb: (p.receiver as unknown as { jitterBufferTarget?: number | null } | null)?.jitterBufferTarget ?? null }));
+  }
   /** Bytes of audio received from a peer, from WebRTC stats. */
   async received(id: string): Promise<number> {
     const p = this.peers.get(id); if (!p) return 0;
@@ -168,5 +187,7 @@ export class VoiceManager {
   }
 }
 export { CONNECT_RADIUS, DROP_RADIUS };
+
+
 
 
