@@ -133,4 +133,15 @@ describe('hub: games', () => {
     a.send({ t: 'game', a: { k: 'create', kind: 'ludo' } });
     expect(a.of('error')).toHaveLength(1);
   });
+  it('uses an injected dice sequence', () => {
+    const seq = [6, 2]; let i = 0;
+    const hub = new Hub({ rng: () => 0.5, now: () => 0, dice: () => seq[i++ % seq.length] });
+    const a = client(hub), b = client(hub); a.join(); b.join();
+    a.send({ t: 'game', a: { k: 'create', kind: 'ludo' } });
+    b.send({ t: 'game', a: { k: 'join', id: 'g1' } });
+    a.send({ t: 'game', a: { k: 'start' } });
+    a.send({ t: 'game', a: { k: 'roll' } });
+    expect(a.of('game').at(-1)!.game.ludo!.roll).toBe(6);
+  });
 });
+

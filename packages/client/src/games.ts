@@ -1,11 +1,10 @@
-import { GAME_MIN, GameAction, GameKind, GameView, LUDO_START, legalMoves } from '@vc/shared';
+import { GAME_MIN, GameAction, GameKind, GameView, legalMoves } from '@vc/shared';
 import { el } from './ui';
-import { TRACK, ludoCell, rot } from './ludoBoard';
+import { LUDO_COLORS, LUDO_NAMES, dieFace, ludoSvg } from './ludoSvg';
 
 export interface GamesCtx { games: GameView[]; selfId: string | null; send: (a: GameAction) => void }
 const LABEL: Record<GameKind, string> = { tag: 'Tag', ludo: 'Ludo' };
-const COLOR_NAME = ['Sage', 'Blue', 'Sand', 'Rose'];
-const SAFE = new Set<number>([...LUDO_START, ...LUDO_START.map((s) => (s + 8) % 52)]);
+const COLOR_NAME = LUDO_NAMES;
 
 export const myGame = (games: GameView[], id: string | null) => games.find((g) => g.players.some((p) => p.id === id));
 const nameIn = (g: GameView, id: string | null) => g.players.find((p) => p.id === id)?.name ?? 'Player';
@@ -67,35 +66,16 @@ function renderLudo(body: HTMLElement, g: GameView, ctx: GamesCtx) {
   const meSeat = s.players.indexOf(ctx.selfId ?? '');
   const myTurn = s.winner === null && s.turn === meSeat;
   const movable = myTurn && s.roll !== null ? legalMoves(s) : [];
+  const roll = el('button', { type: 'button', id: 'ludo-roll', disabled: !(myTurn && s.roll === null) }, 'Roll');
   body.append(el('div', { class: 'item', id: 'ludo-status' },
     el('span', {}, s.winner !== null ? `Winner: ${nameIn(g, s.players[s.winner])}` : myTurn ? 'Your turn' : `${nameIn(g, s.players[s.turn])}'s turn`, el('br'), el('small', {}, s.log)),
-    el('div', { class: 'die', id: 'ludo-die' }, s.roll === null ? '-' : String(s.roll))));
+    el('div', { class: 'die', id: 'ludo-die', title: s.roll === null ? 'Not rolled yet' : 'Rolled ' + s.roll }, dieFace(s.roll)), roll));
 
-  const board = el('div', { class: 'board', id: 'ludo-board' });
-  const kind = new Map<string, string>();
-  for (let c = 0; c < 4; c++) {
-    for (let x = 0; x < 6; x++) for (let y = 0; y < 6; y++) { const [rx, ry] = rot([x, y], c); kind.set(`${rx},${ry}`, `c${c}`); }
-    for (let p = 51; p <= 55; p++) { const q = ludoCell(c, p); kind.set(`${q.x},${q.y}`, `c${c}`); }
-    const st = TRACK[LUDO_START[c]]; kind.set(`${st[0]},${st[1]}`, `c${c} track`);
-  }
-  TRACK.forEach(([x, y], i) => { const k = `${x},${y}`; if (!kind.has(k)) kind.set(k, SAFE.has(i) ? 'track safe' : 'track'); else if (SAFE.has(i) && !kind.get(k)!.includes('safe')) kind.set(k, kind.get(k) + ' safe'); });
-  for (let y = 0; y < 15; y++) for (let x = 0; x < 15; x++) board.append(el('div', { class: `cell ${kind.get(`${x},${y}`) ?? ''}` }));
-  s.tokens.forEach((list, seat) => list.forEach((p, i) => {
-    const c = ludoCell(s.colors[seat], p, i);
-    const can = seat === meSeat && movable.includes(i);
-    const t = el('button', { type: 'button', class: `tok t${s.colors[seat]}${can ? ' can' : ''}`, title: `${COLOR_NAME[s.colors[seat]]} token ${i + 1}` }, String(i + 1));
-    t.style.gridColumn = String(c.x + 1); t.style.gridRow = String(c.y + 1);
-    if (p >= 0 && p < 56) t.style.transform = `translate(${(i % 2) * 4 - 2}px, ${(i >> 1) * 4 - 2}px)`;
-    t.dataset.seat = String(seat); t.dataset.token = String(i);
-    if (can) t.addEventListener('click', () => ctx.send({ k: 'move', token: i }));
-    else t.disabled = true;
-    board.append(t);
-  }));
-  body.append(board);
+  if (meSeat >= 0) body.append(el('p', { class: 'muted' }, el('span', { class: 'you', style: 'background:' + LUDO_COLORS[s.colors[meSeat]] } as never), 'You play ' + COLOR_NAME[s.colors[meSeat]] + '. Roll a 6 to bring a token out.'));
+  body.append(ludoSvg(s, meSeat, movable, (i) => ctx.send({ k: 'move', token: i })));
 
-  const roll = el('button', { type: 'button', id: 'ludo-roll', disabled: !(myTurn && s.roll === null) }, 'Roll dice');
   roll.addEventListener('click', () => ctx.send({ k: 'roll' }));
-  body.append(el('div', { class: 'actions' }, roll));
+
   const legend = el('div', { class: 'list' });
   s.players.forEach((id, seat) => legend.append(el('div', { class: 'item' }, el('span', {}, `${seat === s.turn && s.winner === null ? '\u25b6 ' : ''}${nameIn(g, id)}`), el('small', {}, `${COLOR_NAME[s.colors[seat]]} \u00b7 ${s.tokens[seat].filter((p) => p === 56).length}/4 home`))));
   body.append(legend);
@@ -109,3 +89,5 @@ export function gameChip(g: GameView | undefined): string | null {
   if (g.ludo) return g.ludo.winner !== null ? `Ludo over. Winner: ${n(g.ludo.players[g.ludo.winner])}` : `Ludo: ${n(g.ludo.players[g.ludo.turn])}'s turn`;
   return null;
 }
+
+

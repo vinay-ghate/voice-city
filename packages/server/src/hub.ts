@@ -9,7 +9,7 @@ export interface Conn {
   tokens: number;
   lastRefill: number;
 }
-export interface HubOptions { ice?: IceServer[]; rng?: () => number; now?: () => number; idGen?: () => string }
+export interface HubOptions { ice?: IceServer[]; rng?: () => number; now?: () => number; idGen?: () => string; dice?: () => number }
 
 const RATE = 60;   // messages per second
 const BURST = 120;
@@ -34,7 +34,7 @@ export class Hub {
       listChanged: (list: GameView[]) => this.broadcast({ t: 'games', list }),
       position: (id) => this.conns.get(id)?.player?.state,
       error: (id, msg) => this.conns.get(id)?.send({ t: 'error', msg }),
-    }, this.rng);
+    }, this.rng, o.dice);
   }
 
   get playerCount(): number { return [...this.conns.values()].filter((c) => c.player).length; }
@@ -106,3 +106,4 @@ export class Hub {
   }
 }
 const round = (n: number) => Math.round(n * 100) / 100;
+
