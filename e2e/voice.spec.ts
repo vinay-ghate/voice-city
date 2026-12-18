@@ -75,3 +75,21 @@ test('muting a person silences them locally', async ({ browser }) => {
   await expect.poll(async () => (await info(a))[0].gain, { timeout: 5000 }).toBeGreaterThan(0.5);
   await close(a, b);
 });
+
+test('voice is ready before you are in earshot and uses the low-latency path', async ({ browser }) => {
+  const a = await player(browser, 'Alice'), b = await player(browser, 'Bob');
+  const bId = await id(b);
+  await place(a, -20, -20); await place(b, 8, -20);            // 28 units away: outside hearing (20), inside the early-connect radius
+  await b.click('#btnMic');
+  await expect.poll(async () => (await info(a))[0]?.state, { timeout: 20000 }).toBe('connected');
+  expect((await info(a))[0].gain).toBe(0);                      // connected but silent
+  await expect.poll(() => a.evaluate((i) => (window as any).__vc.voice.received(i), bId), { timeout: 20000 }).toBeGreaterThan(300);
+  const t0 = Date.now();
+  await place(b, -10, -20);                                      // walks into earshot: no connection delay left
+  await expect.poll(async () => (await info(a))[0].gain, { timeout: 3000 }).toBeGreaterThan(0.4);
+  expect(Date.now() - t0).toBeLessThan(3000);
+  const peer = (await info(a))[0];
+  expect(peer.path).toBe('element');                              // played directly, not through an extra Web Audio hop
+  expect(peer.jb).toBe(0);                                        // smallest jitter buffer requested
+  await close(a, b);
+});
