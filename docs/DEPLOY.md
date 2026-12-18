@@ -44,3 +44,18 @@ The browser receives this list when it joins. To avoid any third-party STUN serv
 ## Limits (by design for now)
 
 One server process holds the whole city in memory. There is no player cap yet. Snapshots go to every player, so bandwidth grows with the square of the player count; sharding the city and sending only nearby players is the next scaling step.
+
+## Serving under a path (for example /voice-city)
+
+The client uses relative asset paths and a relative WebSocket address, so it works under any path. Strip the prefix in the reverse proxy and forward to the container. Caddy, inside an existing site block:
+
+```
+handle /voice-city {
+	redir /voice-city/ permanent
+}
+handle_path /voice-city/* {
+	reverse_proxy 127.0.0.1:8091
+}
+```
+
+Run the container on a free local port, for example `docker run -d --name voice-city --restart unless-stopped -p 127.0.0.1:8091:8080 voice-city:latest`. WebSocket upgrades work through `reverse_proxy` without extra settings. Smoke test the deployed site with `LIVE_URL=https://your.domain/voice-city/ npx playwright test e2e/live.spec.ts`.

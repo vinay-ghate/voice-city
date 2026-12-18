@@ -15,7 +15,8 @@ export class Net {
   static defaultUrl(): string {
     const q = new URLSearchParams(location.search).get('server');
     if (q) return q;
-    return `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`;
+    // relative to the page, so it also works when the app is served under a path such as /voice-city/
+    return new URL('ws', location.href).href.replace(/^http/, 'ws');
   }
   start() { this.stopped = false; this.open(); }
   stop() { this.stopped = true; clearTimeout(this.timer); this.ws?.close(); }
@@ -37,3 +38,4 @@ export class Net {
   }
   send(m: ClientMsg) { if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(m)); }
 }
+
