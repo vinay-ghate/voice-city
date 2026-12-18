@@ -8,3 +8,5 @@ export * from './ludo';
 export * from './tag';
 export * from './protocol';
 export * from './boardgames';
+export * from './town';
+export * from './animals';
