@@ -111,14 +111,16 @@ export interface VehicleRig { group: THREE.Group; wheels: { mesh: THREE.Object3D
 const WHEEL_COL = '#4a4f55';
 
 function wheel(r: number, w: number, x: number, y: number, z: number, torus = false): { mesh: THREE.Object3D; r: number } {
+  const width = w || 0.1;
+  const hub: Spec = { g: CYL, c: '#d6cfbf', s: [r * 0.5, width * 1.2, r * 0.5], r: [0, 0, Math.PI / 2] };
   const geo = torus
-    ? merged([{ g: new THREE.TorusGeometry(r, 0.035, 5, 14), c: WHEEL_COL, r: [0, Math.PI / 2, 0] }])
-    : merged([{ g: CYL, c: WHEEL_COL, s: [r, w, r], r: [0, 0, Math.PI / 2] }]);
+    ? merged([{ g: new THREE.TorusGeometry(r - 0.03, 0.04, 5, 14), c: WHEEL_COL, r: [0, Math.PI / 2, 0] }, hub,
+        { g: BOX, c: '#9aa3a8', s: [0.02, r * 1.8, 0.02] }, { g: BOX, c: '#9aa3a8', s: [0.02, 0.02, r * 1.8] }])
+    : merged([{ g: CYL, c: WHEEL_COL, s: [r, width, r], r: [0, 0, Math.PI / 2] }, hub]);
   const m = new THREE.Mesh(geo, MAT);
   m.position.set(x, y, z);
   return { mesh: m, r };
 }
-
 export function buildVehicle(kind: VehicleKind): VehicleRig {
   const group = new THREE.Group();
   const wheels: VehicleRig['wheels'] = [];
@@ -172,6 +174,7 @@ export function buildVehicle(kind: VehicleKind): VehicleRig {
     }
     default: break;
   }
+  for (const w of wheels) group.add(w.mesh);
   return { group, wheels, hipY, baseY, pose };
 }
 
@@ -237,4 +240,5 @@ export class PlayerModel {
   }
   dispose() { this.free(); this.holder.clear(); }
 }
+
 

@@ -73,3 +73,4 @@ label.row > input[type='range'] { accent-color: var(--sage); }
 .tok { aspect-ratio: 1; min-width: 0; line-height: 1; }
 
 .board { max-width: 290px; margin: 0 auto; width: 100%; }
+#scene { touch-action: none; }
