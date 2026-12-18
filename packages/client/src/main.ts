@@ -1,7 +1,7 @@
 import './style.css';
-import { Body, COLLIDERS, animalPose, collideWithPlayers, VEHICLES as VEH, GameView, IceServer, MoveState, ServerMsg, VEHICLES, VehicleKind, randomSpawn, stepMovement } from '@vc/shared';
+import { Body, COLLIDERS, animalPose, collideWithPlayers, VEHICLES as VEH, GameView, IceServer, MoveState, ServerMsg, VEHICLES, VehicleKind, randomSpawn, stepDrive, stepMovement } from '@vc/shared';
 import { createWorld, ChaseCamera } from './scene';
-import { PlayerModel } from './models';
+import { PlayerModel, nameLabel } from './models';
 import { Input } from './input';
 import { loadProfile, saveProfile } from './profile';
 import { Hud } from './ui';
@@ -17,7 +17,9 @@ import { nextCheckpoint } from './moreGames';
 import { addTownDetail } from './town';
 import { Animals } from './animals';
 import { Chat } from './chat';
-import { playBump } from './sounds';
+import { playBump, playHorn } from './sounds';
+import { loadSettings, saveSettings, Settings } from './settings';
+import { renderHelp } from './help';
 import * as THREE from 'three';
 
 const { profile, isNew } = loadProfile();
@@ -25,7 +27,7 @@ const hud = new Hud();
 const world = createWorld(document.getElementById('scene') as HTMLCanvasElement);
 const cam = new ChaseCamera();
 const minimap = new Minimap(hud.minimap);
-const town = addTownDetail(world.scene);
+const town = addTownDetail(world.scene, world.roofs);
 const animals = new Animals(world.scene);
 
 const sp = randomSpawn();
@@ -39,6 +41,7 @@ const muted = new Set<string>();
 let selfId: string | null = null;
 const chat = new Chat(hud, () => selfId, muted, (text) => net.send({ t: 'chat', text }));
 hud.on('btnChat', () => chat.toggle());
+hud.on('btnHelp', () => hud.togglePanel('help', 'Help and settings', (b) => renderHelp(b, settings, applySettings)));
 window.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement)) { e.preventDefault(); chat.open(); } });
 const voice = new VoiceManager({
   send: (to, data) => net.send({ t: 'signal', to, data }),
@@ -51,6 +54,31 @@ let games: GameView[] = [];
 let avatarTimer = 0;
 
 const refreshCount = () => hud.setCount(1 + remotes.map.size);
+
+const settings = loadSettings();
+document.body.classList.toggle('hints', settings.hints);
+const applySettings = (s: Settings) => { Object.assign(settings, s); saveSettings(settings); document.body.classList.toggle('hints', settings.hints); };
+
+let hornsHeard = 0, hornsPlayed = 0, lastHornAt = 0;
+const HORN_TEXT: Record<VehicleKind, string> = { walk: 'Hey!', skates: 'Hey!', cycle: 'Ring ring!', bike: 'Beep beep!', car: 'Honk!' };
+function bubble(root: THREE.Object3D, text: string) {
+  const s = nameLabel(text); s.scale.set(1.6, 0.35, 1); s.position.set(0, 3.4, 0); root.add(s);
+  window.setTimeout(() => { root.remove(s); (s.material as THREE.SpriteMaterial).dispose(); }, 1300);
+}
+function doHorn() {
+  const t = performance.now(); if (t - lastHornAt < 400) return; lastHornAt = t;
+  net.send({ t: 'horn' });
+  if (playHorn(profile.vehicle, 1)) hornsPlayed++;       // you hear your own horn at once
+  bubble(myModel.root, HORN_TEXT[profile.vehicle]);
+}
+function onHorn(id: string, v: VehicleKind) {
+  if (id === selfId) return;
+  const r = remotes.map.get(id); if (!r) return;
+  const d = Math.hypot(r.pose.x - me.x, r.pose.z - me.z);
+  hornsHeard++;
+  if (playHorn(v, d >= 45 ? 0 : (1 - d / 45) ** 2)) hornsPlayed++;
+  if (d < 60) bubble(r.model.root, HORN_TEXT[v]);
+}
 
 function setVehicle(k: VehicleKind) {
   profile.vehicle = k; myModel.setVehicle(k); hud.setVehicle(k); saveProfile(profile);
@@ -102,6 +130,7 @@ function onMsg(m: ServerMsg) {
     case 'left': remotes.remove(m.id); muted.delete(m.id); voice.closePeer(m.id); refreshCount(); break;
     case 'signal': void voice.onSignal(m.from, m.data); break;
     case 'chat': chat.push(m.msg); break;
+    case 'horn': onHorn(m.id, m.v); break;
     case 'snap': remotes.snap(m.p, selfId, now); break;
     case 'avatar': remotes.setAvatar(m.id, m.avatar); break;
     case 'games': games = m.list; gamesChanged(); break;
@@ -120,7 +149,7 @@ const net = new Net(Net.defaultUrl(), {
   },
 });
 
-hud.buildVehicleBar(setVehicle);
+hud.buildVehicleBar(setVehicle, doHorn);
 hud.setVehicle(profile.vehicle);
 hud.setMe(profile.avatar);
 hud.on('me', () => hud.togglePanel('editor', 'Your avatar', (body) => renderEditor(body, profile.avatar, setAvatar)));
@@ -134,10 +163,10 @@ async function toggleMic() {
 hud.on('btnMic', () => { void toggleMic(); });
 const peoplePanel = () => hud.openPanel('people', 'People nearby', (b) => renderPeople(b, remotes.map, me, muted, speaking, (id) => { muted.has(id) ? muted.delete(id) : muted.add(id); peoplePanel(); }));
 hud.on('btnPeople', () => (hud.panelId === 'people' ? hud.closePanel() : peoplePanel()));
-if (isNew) hud.toast(`Welcome, ${profile.avatar.name}. Click your name to customize.`, 4500);
+if (isNew) hud.toast(`Welcome, ${profile.avatar.name}. Click your name to customize, ? for help.`, 4500);
 
 const input = new Input(world.renderer.domElement, {
-  onVehicle: setVehicle, onMic: () => { void toggleMic(); }, onRotate: (a, b) => cam.rotate(a, b), onZoom: (d) => cam.zoom(d),
+  onVehicle: setVehicle, onHorn: doHorn, onMic: () => { void toggleMic(); }, onRotate: (a, b) => cam.rotate(a, b), onZoom: (d) => cam.zoom(d),
 }, hud.joystick);
 
 let sentAt = 0, sentX = NaN, sentZ = NaN, sentRy = NaN, sentV = '';
@@ -154,10 +183,17 @@ const bodies: Body[] = [];
 let bumps = 0, lastBump = 0;
 let last = performance.now(), mapAt = 0, peopleAt = 0, voiceAt = 0, signAt = -1000;
 const vec = { dx: 0, dz: 0 };
+const axes = { fwd: 0, turn: 0 };
 function frame(now: number) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  input.vector(cam.yaw, vec);
-  Object.assign(me, stepMovement(me, vec, VEHICLES[profile.vehicle], dt));
+  if (settings.controls === 'character') {
+    // W goes where the character faces, A and D turn it, and the camera swings back behind it
+    Object.assign(me, stepDrive(me, input.axes(axes), VEHICLES[profile.vehicle], dt));
+    cam.follow(me.ry, dt, now);
+  } else {
+    input.vector(cam.yaw, vec);
+    Object.assign(me, stepMovement(me, vec, VEHICLES[profile.vehicle], dt));
+  }
   if (remotes.map.size) {
     let n = 0;
     for (const r of remotes.map.values()) { const b = (bodies[n] ??= { x: 0, z: 0, radius: 0 }); b.x = r.pose.x; b.z = r.pose.z; b.radius = VEH[r.v].radius; n++; }
@@ -176,6 +212,7 @@ function frame(now: number) {
   if (now - signAt > 400) { signAt = now; town.update(me.x, me.z); }
   sendState();
   cam.update(world.camera, me.x, me.z, dt);
+  town.camera(world.camera.position.x, world.camera.position.y, world.camera.position.z);
   world.render();
   if (now - mapAt > 66) { mapAt = now; minimap.draw(me.x, me.z, cam.yaw, me.ry, remotes.map.values(), profile.avatar.top); }
   if (now - voiceAt > 100) { voiceAt = now; voice.update(me, [...remotes.map.values()].map((r) => ({ id: r.id, x: r.pose.x, z: r.pose.z })), muted, now); }
@@ -193,13 +230,16 @@ net.start();
   mute(id: string, on: boolean) { if (on) muted.add(id); else muted.delete(id); },
   chat: { get messages() { return chat.messages.map((x) => ({ name: x.name, text: x.text })); }, get unread() { return chat.unreadCount; } },
   get bumps() { return bumps; },
+  horn: { get heard() { return hornsHeard; }, get played() { return hornsPlayed; }, press: () => doHorn() }, settings,
   get raceTarget() { return minimap.marker; },
-  town: { windows: town.windows, doors: town.doors, signs: () => town.visibleSigns() },
+  town: { windows: town.windows, doors: town.doors, signs: () => town.visibleSigns(), get inside() { return town.inside; }, get hiddenWindows() { return town.hiddenWindows; } },
   animals: { count: animals.list.length, kinds: [...new Set(animals.list.map((a) => a.kind))], get played() { return animals.played; }, get last() { return animals.lastCall; }, call: (i: number) => animals.call(i, me.x, me.z, Date.now()), pose: (i: number) => animalPose(animals.list[i], Date.now() / 1000) },
   get id() { return selfId; }, get minimapCount() { return minimap.drawn; }, get online() { return net.status === 'online'; }, get ice() { return ice; }, get games() { return games; },
   players: () => [...remotes.map.values()].map((r) => ({ id: r.id, name: r.avatar.name, age: r.avatar.age, gender: r.avatar.gender, x: r.pose.x, z: r.pose.z, v: r.v })),
-  teleport(x: number, z: number) { me.x = x; me.z = z; me.speed = 0; },
+  teleport(x: number, z: number, ry?: number) { me.x = x; me.z = z; me.speed = 0; if (ry !== undefined) { me.ry = ry; cam.yaw = ry; } },
 };
+
+
 
 
 

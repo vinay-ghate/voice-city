@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BLOCK_CENTERS, CITY, FOUNTAIN, ROAD_CENTERS, generateBuildings, generateTrees } from '@vc/shared';
+import { wrapPi, BLOCK_CENTERS, CITY, FOUNTAIN, ROAD_CENTERS, generateBuildings, generateTrees } from '@vc/shared';
 
 export const COLORS = {
   sky: '#dde5e6', ground: '#a9c19e', road: '#d2cdc2', pad: '#e6dfcf', plaza: '#f0eadb',
@@ -8,7 +8,7 @@ export const COLORS = {
 };
 
 export interface World {
-  renderer: THREE.WebGLRenderer; scene: THREE.Scene; camera: THREE.PerspectiveCamera;
+  renderer: THREE.WebGLRenderer; scene: THREE.Scene; camera: THREE.PerspectiveCamera; roofs: THREE.InstancedMesh;
   resize: () => void; render: () => void;
 }
 
@@ -92,7 +92,7 @@ export function createWorld(canvas: HTMLCanvasElement): World {
   };
   window.addEventListener('resize', resize);
   resize();
-  return { renderer, scene, camera, resize, render: () => renderer.render(scene, camera) };
+  return { renderer, scene, camera, roofs, resize, render: () => renderer.render(scene, camera) };
 }
 
 /** Third-person chase camera. yaw is the direction the camera looks (forward = (sin yaw, cos yaw)). */
@@ -107,12 +107,21 @@ export class ChaseCamera {
     cam.position.set(this.tx - Math.sin(this.yaw) * cp * this.dist, lift + sp * this.dist, this.tz - Math.cos(this.yaw) * cp * this.dist);
     cam.lookAt(this.tx, lift, this.tz);
   }
+  /** Until this time (ms) the player is looking around by hand, so the camera does not swing back behind the character. */
+  manualUntil = 0;
+  /** Ease the view back behind the character (used with character-relative controls). */
+  follow(ry: number, dt: number, nowMs: number) {
+    if (nowMs < this.manualUntil) return;
+    this.yaw += wrapPi(ry - this.yaw) * (1 - Math.exp(-dt * 2.2));
+  }
   rotate(dyaw: number, dpitch: number) {
+    this.manualUntil = performance.now() + 2500;
     this.yaw += dyaw;
     this.pitch = Math.max(0.15, Math.min(1.3, this.pitch + dpitch));
   }
   zoom(d: number) { this.dist = Math.max(5, Math.min(24, this.dist + d)); }
 }
+
 
 
 

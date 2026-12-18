@@ -84,3 +84,16 @@ export function randomSpawn(rng: () => number = Math.random): { x: number; z: nu
   const o = (rng() - 0.5) * 2 * 90;
   return rng() < 0.5 ? { x: c + (rng() - 0.5) * 6, z: o } : { x: o, z: c + (rng() - 0.5) * 6 };
 }
+
+/**
+ * Index of the building whose volume contains the point (used to hide windows and doors when the camera is inside
+ * a building, because its walls are not drawn from the inside). -1 if none.
+ */
+export function buildingAt(x: number, y: number, z: number, boxes: Box[], margin = 0.3): number {
+  if (y < -1) return -1;
+  for (let i = 0; i < boxes.length; i++) {
+    const b = boxes[i];
+    if (y < b.h + 0.5 && Math.abs(x - b.x) < b.w / 2 + margin && Math.abs(z - b.z) < b.d / 2 + margin) return i;
+  }
+  return -1;
+}

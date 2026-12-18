@@ -13,7 +13,7 @@ const close = (...ps: Page[]) => Promise.all(ps.map((p) => p.context().close()))
 test('a car cannot drive through another player: vehicles bump and stay apart', async ({ browser }) => {
   const a = await player(browser, 'Driver'), b = await player(browser, 'Walker');
   await b.evaluate(() => (window as any).__vc.teleport(-20, -62));
-  await a.evaluate(() => { const v = (window as any).__vc; v.setYaw(0); v.teleport(-20, -80); });
+  await a.evaluate(() => { const v = (window as any).__vc; v.teleport(-20, -80, 0); });
   await a.keyboard.press('5');
   await expect.poll(() => a.evaluate(() => (window as any).__vc.players().find((p: any) => p.name === 'Walker')?.z), { timeout: 10000 }).toBeCloseTo(-62, 0);
   await a.keyboard.down('w');
@@ -62,4 +62,5 @@ test('if a name is already in use the newcomer gets a number and keeps it after 
   expect((await first.evaluate(() => (window as any).__vc.players().map((p: any) => p.name)))).toEqual(['Twin 2']);
   await close(first, second);
 });
+
 

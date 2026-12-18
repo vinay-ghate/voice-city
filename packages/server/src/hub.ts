@@ -9,10 +9,12 @@ export interface Conn {
   tokens: number;
   lastRefill: number;
   lastChat: number;
+  lastHorn: number;
 }
 export interface HubOptions { ice?: IceServer[]; rng?: () => number; now?: () => number; idGen?: () => string; dice?: () => number }
 
 const CHAT_GAP_MS = 600;
+const HORN_GAP_MS = 400;
 const RATE = 60;   // messages per second
 const BURST = 120;
 
@@ -44,7 +46,7 @@ export class Hub {
   get playerCount(): number { return [...this.conns.values()].filter((c) => c.player).length; }
 
   connect(send: (msg: ServerMsg) => void): Conn {
-    const c: Conn = { id: this.idGen(), send, dirty: false, tokens: BURST, lastRefill: this.now(), lastChat: -1e9 };
+    const c: Conn = { id: this.idGen(), send, dirty: false, tokens: BURST, lastRefill: this.now(), lastChat: -1e9, lastHorn: -1e9 };
     this.conns.set(c.id, c);
     return c;
   }
@@ -87,6 +89,13 @@ export class Hub {
         break;
       }
       case 'game': this.games.handle(c.id, c.player.avatar.name, m.a); break;
+      case 'horn': {
+        const t = this.now();
+        if (t - c.lastHorn < HORN_GAP_MS) break;
+        c.lastHorn = t;
+        this.broadcast({ t: 'horn', id: c.id, v: c.player.state.v });
+        break;
+      }
       case 'chat': {
         const t = this.now();
         if (t - c.lastChat < CHAT_GAP_MS) { c.send({ t: 'error', msg: 'Slow down a little' }); break; }
@@ -122,6 +131,7 @@ export class Hub {
   }
 }
 const round = (n: number) => Math.round(n * 100) / 100;
+
 
 
 

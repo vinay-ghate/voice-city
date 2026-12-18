@@ -37,7 +37,7 @@ test('vehicles reach their own top speed and the choice is remembered', async ({
   const keys = { walk: '1', cycle: '3', car: '5' } as const;
   const reached: Record<string, number> = {};
   for (const kind of ['walk', 'cycle', 'car'] as const) {
-    await page.evaluate(() => { const v = (window as any).__vc; v.setYaw(0); v.teleport(-20, -95); });
+    await page.evaluate(() => { const v = (window as any).__vc; v.teleport(-20, -95, 0); });
     await page.keyboard.press(keys[kind]);
     await page.keyboard.down('w');
     await page.waitForFunction((m) => (window as any).__vc.me.speed >= m * 0.9, top[kind], { timeout: 20000 });
@@ -55,13 +55,14 @@ test('vehicles reach their own top speed and the choice is remembered', async ({
 test('walking into a building is blocked', async ({ page }) => {
   await ready(page);
   const b = await page.evaluate(() => (window as any).__vc.colliders[0]);
-  await page.evaluate((b) => { const v = (window as any).__vc; v.setYaw(0); v.teleport(b.x, b.z - b.d / 2 - 4); }, b);
+  await page.evaluate((b) => { const v = (window as any).__vc; v.teleport(b.x, b.z - b.d / 2 - 4, 0); }, b);
   await page.keyboard.press('1');
   await page.keyboard.down('w'); await page.waitForTimeout(3000); await page.keyboard.up('w');
   const p = await vc(page);
   expect(p.z).toBeLessThan(b.z - b.d / 2);      // stopped at the wall
   expect(p.z).toBeGreaterThan(b.z - b.d / 2 - 1.5);
 });
+
 
 
 

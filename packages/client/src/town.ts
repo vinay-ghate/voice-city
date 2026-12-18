@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { buildingName, facade, generateBuildings, Panel } from '@vc/shared';
+import { buildingAt, buildingName, facade, generateBuildings, Panel } from '@vc/shared';
 
 const SIGN_POOL = 14;
 const SIGN_RANGE = 55;
@@ -16,7 +16,7 @@ function signTexture(name: string): THREE.CanvasTexture {
 }
 
 /** Windows, doors (instanced) and shop signs (a small pool reused for the nearest buildings). */
-export function addTownDetail(scene: THREE.Scene) {
+export function addTownDetail(scene: THREE.Scene, roofs?: THREE.InstancedMesh) {
   const buildings = generateBuildings();
   const facades = buildings.map((b, i) => facade(b, i));
   const winCount = facades.reduce((n, f) => n + f.windows.length, 0);
@@ -28,11 +28,37 @@ export function addTownDetail(scene: THREE.Scene) {
     mesh.setMatrixAt(k, m.compose(p, q, s));
   };
   let wi = 0;
+  const winRange: [number, number][] = [];
   facades.forEach((f, i) => {
+    const start = wi;
     for (const w of f.windows) { put(windows, wi, w, 0.1); windows.setColorAt(wi, col.set(w.lit ? '#efe1b0' : '#b7cbd6')); wi++; }
+    winRange.push([start, wi]);
     put(doors, i, f.door, 0.22);
   });
   scene.add(windows, doors);
+
+  // When the camera is inside a building its walls are not drawn (seen from inside), so hide that building's windows, door, sign and roof too.
+  const winBackup = new Float32Array(windows.instanceMatrix.array as Float32Array);
+  const doorBackup = new Float32Array(doors.instanceMatrix.array as Float32Array);
+  const roofBackup = roofs ? new Float32Array(roofs.instanceMatrix.array as Float32Array) : null;
+  let inside = -1, hiddenWindows = 0;
+  const setHidden = (i: number, hide: boolean) => {
+    const [s, e] = winRange[i];
+    const w = windows.instanceMatrix.array as Float32Array;
+    for (let k = s; k < e; k++) { if (hide) w.fill(0, k * 16, k * 16 + 16); else w.set(winBackup.subarray(k * 16, k * 16 + 16), k * 16); }
+    const d = doors.instanceMatrix.array as Float32Array;
+    if (hide) d.fill(0, i * 16, i * 16 + 16); else d.set(doorBackup.subarray(i * 16, i * 16 + 16), i * 16);
+    if (roofs && roofBackup) { const r = roofs.instanceMatrix.array as Float32Array; if (hide) r.fill(0, i * 16, i * 16 + 16); else r.set(roofBackup.subarray(i * 16, i * 16 + 16), i * 16); roofs.instanceMatrix.needsUpdate = true; }
+    windows.instanceMatrix.needsUpdate = true; doors.instanceMatrix.needsUpdate = true;
+    hiddenWindows = hide ? e - s : 0;
+  };
+  function camera(x: number, y: number, z: number) {
+    const i = buildingAt(x, y, z, buildings);
+    if (i === inside) return;
+    if (inside >= 0) setHidden(inside, false);
+    if (i >= 0) setHidden(i, true);
+    inside = i;
+  }
 
   // sign pool
   const textures = new Map<string, THREE.CanvasTexture>();
@@ -46,7 +72,7 @@ export function addTownDetail(scene: THREE.Scene) {
   const order = facades.map((_, i) => i);
   function update(px: number, pz: number) {
     const dist = (i: number) => Math.hypot(facades[i].sign.x - px, facades[i].sign.z - pz);
-    const near = order.filter((i) => dist(i) < SIGN_RANGE).sort((a, b) => dist(a) - dist(b)).slice(0, SIGN_POOL);
+    const near = order.filter((i) => i !== inside && dist(i) < SIGN_RANGE).sort((a, b) => dist(a) - dist(b)).slice(0, SIGN_POOL);
     shown.length = 0;
     signs.forEach((mesh, k) => {
       const i = near[k];
@@ -60,5 +86,7 @@ export function addTownDetail(scene: THREE.Scene) {
       mesh.rotation.y = g.rotY; mesh.visible = true; shown.push(name);
     });
   }
-  return { update, windows: winCount, doors: facades.length, visibleSigns: () => [...shown] };
+  return { update, camera, get inside() { return inside; }, get hiddenWindows() { return hiddenWindows; }, windows: winCount, doors: facades.length, visibleSigns: () => [...shown] };
 }
+
+

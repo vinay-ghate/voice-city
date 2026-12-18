@@ -11,7 +11,7 @@ A minimal low-poly 3D town in the browser. Everyone joins the same city, walks a
 - **Town**: shop signs with Indian names in English (Sharma Sweets, Iyer Cafe), windows and doors on every building, and animals (cows, dogs, cats, peacocks) that wander and call at random times. Everyone sees and hears the same animals.
 - No NPCs. Only real people.
 
-Controls: `WASD` or arrows to move, drag the mouse to turn the camera, wheel to zoom, `Q`/`E` to rotate the camera. On touch screens use the on-screen stick, drag with one finger to turn the camera and pinch to zoom.
+Controls: `W`/`S` or Up/Down move forward and back where your character faces, `A`/`D` or Left/Right turn it, and the camera swings back behind you. Drag the mouse (or one finger) to look around, wheel (or pinch) to zoom, `Q`/`E` rotate the camera, `1`-`5` pick a vehicle, `H` honks the horn (bell on a cycle, whistle on foot), `M` toggles the mic, `Enter` opens chat. On touch screens use the on-screen stick: up/down move, left/right turn. Press `?` for help, controls and a switch that labels every button. In the help panel you can also switch to camera-relative movement (W goes where the screen looks).
 
 ## Run it
 
@@ -46,5 +46,6 @@ More in [docs/TESTING.md](docs/TESTING.md), [docs/ARCHITECTURE.md](docs/ARCHITEC
 ## Agents
 
 The `.kiro/` folder holds the agent team used to build this project: architect, team-lead, developer, tester, devops and docs-writer, plus skills for the PR flow, testing, Docker and docs.
+
 
 

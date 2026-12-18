@@ -20,9 +20,13 @@ export class Hud {
     $('panelClose').addEventListener('click', () => this.closePanel());
     window.addEventListener('keydown', (e) => { if (e.key === 'Escape') this.closePanel(); });
     if (matchMedia('(hover: none) and (pointer: coarse)').matches) this.joystick.hidden = false;
+    const hints: Record<string, string> = { me: 'Edit your avatar', btnChat: 'Global chat (Enter)', btnPeople: 'People nearby, mute', btnMic: 'Talk (M)', btnHelp: 'Help and settings', btnGames: 'Play games' };
+    for (const [id, text] of Object.entries(hints)) { const b = document.getElementById(id); if (b) b.dataset.hint = text; }
+    for (const [id, text] of [['minimapHint', 'Minimap: people near you'], ['joyHint', 'Stick: up/down move, left/right turn']]) { const d = document.createElement('div'); d.id = id; d.className = 'hint-chip'; d.textContent = text; document.getElementById('hud')!.appendChild(d); }
   }
 
-  buildVehicleBar(onPick: (k: VehicleKind) => void) {
+  private hornBtn: HTMLButtonElement | null = null;
+  buildVehicleBar(onPick: (k: VehicleKind) => void, onHorn?: () => void) {
     this.vehiclesEl.innerHTML = '';
     VEHICLE_KINDS.forEach((k, i) => {
       const b = document.createElement('button');
@@ -31,11 +35,18 @@ export class Hud {
       b.addEventListener('click', () => onPick(k));
       this.vehiclesEl.appendChild(b);
     });
+    if (onHorn) {
+      const h = document.createElement('button');
+      h.id = 'btnHorn'; h.className = 'horn'; h.dataset.hint = 'Horn (H)';
+      h.innerHTML = 'Horn<kbd>H</kbd>';
+      h.addEventListener('click', onHorn);
+      this.vehiclesEl.appendChild(h); this.hornBtn = h;
+    }
   }
   setVehicle(k: VehicleKind) {
-    this.vehiclesEl.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.vehicle === k)));
-  }
-  setMe(a: AvatarConfig) {
+    this.vehiclesEl.querySelectorAll('button[data-vehicle]').forEach((b) => b.setAttribute('aria-pressed', String((b as HTMLElement).dataset.vehicle === k)));
+    if (this.hornBtn) this.hornBtn.innerHTML = `${k === 'cycle' ? 'Bell' : k === 'bike' || k === 'car' ? 'Horn' : 'Whistle'}<kbd>H</kbd>`;
+  }  setMe(a: AvatarConfig) {
     $('meName').textContent = a.name;
     $('meMeta').textContent = `${a.age} \u00b7 ${a.gender}`;
   }
@@ -49,7 +60,7 @@ export class Hud {
     this.toastEl.textContent = msg; this.toastEl.classList.add('show');
     clearTimeout(this.toastTimer); this.toastTimer = window.setTimeout(() => this.toastEl.classList.remove('show'), ms);
   }
-  on(id: 'me' | 'btnPeople' | 'btnMic' | 'btnGames' | 'btnChat', fn: () => void) { $(id).addEventListener('click', fn); }
+  on(id: 'me' | 'btnPeople' | 'btnMic' | 'btnGames' | 'btnChat' | 'btnHelp', fn: () => void) { $(id).addEventListener('click', fn); }
 
   /** Open (or re-render) a side panel. `build` fills the body. */
   openPanel(id: string, title: string, build: (body: HTMLElement) => void, onClose?: () => void) {
@@ -72,4 +83,5 @@ export function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial
   e.append(...kids);
   return e;
 }
+
 

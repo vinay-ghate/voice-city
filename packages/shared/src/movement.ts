@@ -57,3 +57,22 @@ export function collideWithPlayers(s: MoveState, radius: number, others: Iterabl
   const r = resolveCollisions(x, z, radius, boxes);       // never get pushed into a wall
   return { x: r.x, z: r.z, ry: s.ry, speed: speed * (impact > 1 ? 0.35 : 0.85), hit: true, impact };
 }
+
+export interface DriveInput { fwd: number; turn: number }
+
+/**
+ * Character-relative controls: forward goes where the character faces, turn steers it.
+ * fwd is -1..1 (back to forward), turn is -1..1 (positive = turn left).
+ * Vehicles steer only while rolling, walkers can turn on the spot. Reverse is slower.
+ */
+export function stepDrive(s: MoveState, input: DriveInput, v: VehicleDef, dt: number, boxes: Box[] = COLLIDERS): MoveState {
+  const fwd = Math.max(-1, Math.min(1, input.fwd)), turn = Math.max(-1, Math.min(1, input.turn));
+  const target = fwd >= 0 ? v.maxSpeed * fwd : v.maxSpeed * 0.4 * fwd;
+  const braking = (target < 0 && s.speed > 0) || (target > 0 && s.speed < 0);
+  const rate = (target === 0 ? v.accel * 0.7 : braking ? v.accel * 1.5 : v.accel);
+  const speed = s.speed + Math.max(-rate * dt, Math.min(rate * dt, target - s.speed));
+  const rolling = v.steer >= 3 ? 1 : Math.max(0.2, Math.min(1, Math.abs(speed) / (v.maxSpeed * 0.25)));
+  const ry = wrapPi(s.ry + turn * v.steer * rolling * dt);
+  const r = resolveCollisions(s.x + Math.sin(ry) * speed * dt, s.z + Math.cos(ry) * speed * dt, v.radius, boxes);
+  return { x: r.x, z: r.z, ry, speed: r.hit ? speed * 0.6 : speed };
+}
