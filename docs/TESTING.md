@@ -20,6 +20,13 @@
 | Voice only for nearby people, quieter with distance, mic on/off | `e2e/voice.spec.ts` |
 | Mute a person | `e2e/voice.spec.ts` |
 | Tag, Ludo lobbies and play | `e2e/games.spec.ts`, `shared/test/games.test.ts`, `server/test/hub.test.ts` |
+| Tic-Tac-Toe, Connect Four, Snakes & Ladders, Race | `e2e/boardgames.spec.ts`, `shared/test/boardgames.test.ts` |
+| Vehicles have wheels | `client/test/vehicles.test.ts` |
+| Android: one-finger camera, pinch zoom, joystick | `e2e/touch.spec.ts` (Pixel 7 emulation, real touch events) |
+| Voice connects before you are in earshot, low-latency playback | `e2e/voice.spec.ts` |
+| Indian-named shop signs, windows, doors | `e2e/town-detail.spec.ts`, `shared/test/town.test.ts` |
+| Animals roam and call | `e2e/town-detail.spec.ts`, `shared/test/town.test.ts` |
+| Global chat, history, plain-text rendering, rate limit | `e2e/chat.spec.ts`, `server/test/chat.test.ts` |
 
 ## Running
 
@@ -29,6 +36,8 @@ npm run build
 npm run e2e          # starts the server on port 8123 and serves packages/client/dist
 ```
 
+Run the suite on its own: the tests share one server on port 8123, so two runs at the same time disturb each other. The server's Ludo dice follow a fixed sequence in tests (`VC_TEST_DICE`).
+
 Headless Chromium renders with a software GL driver, so the page runs at a low frame rate. Tests therefore wait for conditions (speed reached, state received) instead of fixed times. Screenshots land in `test-results/`.
 
 ## Not covered
@@ -36,3 +45,4 @@ Headless Chromium renders with a software GL driver, so the page runs at a low f
 - Real microphones and speakers (the e2e tests use Chrome's fake audio device and check received audio bytes and gain values).
 - Voice across NAT. This needs a TURN server, set through `ICE_SERVERS` (see DEPLOY.md).
 - Load testing with many players.
+

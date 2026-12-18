@@ -13,10 +13,18 @@
 - [x] 11. Docker, HTTPS profile, deploy docs
 - [x] 12. Final pass: fresh-clone install, full unit and e2e run, CI green
 
+## Added after the first release
+- [x] Touch camera, vehicle wheels, classic Ludo board
+- [x] Tic-Tac-Toe, Connect Four, Snakes & Ladders, Race
+- [x] Lower voice delay
+- [x] Shop names, windows and doors, animals with calls
+- [x] Global chat
+
 ## Next (scaling)
 - Send snapshots only for nearby players (interest management) and shard the city across processes.
 - Player cap and queueing per shard.
 - TURN server in the default compose file.
 - More games (board games, racing).
 - Spatial (left/right) voice panning, speaking indicator over avatars.
+
 

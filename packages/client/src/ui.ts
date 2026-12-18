@@ -49,7 +49,7 @@ export class Hud {
     this.toastEl.textContent = msg; this.toastEl.classList.add('show');
     clearTimeout(this.toastTimer); this.toastTimer = window.setTimeout(() => this.toastEl.classList.remove('show'), ms);
   }
-  on(id: 'me' | 'btnPeople' | 'btnMic' | 'btnGames', fn: () => void) { $(id).addEventListener('click', fn); }
+  on(id: 'me' | 'btnPeople' | 'btnMic' | 'btnGames' | 'btnChat', fn: () => void) { $(id).addEventListener('click', fn); }
 
   /** Open (or re-render) a side panel. `build` fills the body. */
   openPanel(id: string, title: string, build: (body: HTMLElement) => void, onClose?: () => void) {
@@ -72,3 +72,4 @@ export function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial
   e.append(...kids);
   return e;
 }
+

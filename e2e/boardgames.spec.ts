@@ -44,6 +44,7 @@ test('connect four: pieces drop and four in a column wins', async ({ browser }) 
   const drop = async (p: Page, n: number) => { const btn = p.locator(`.c4-drops button[data-n="${n}"]`); await expect(btn).toBeEnabled({ timeout: 10000 }); await btn.click(); };
   for (const [p, c] of [[a, 0], [b, 1], [a, 0], [b, 1], [a, 0], [b, 1], [a, 0]] as [Page, number][]) await drop(p, c);
   await expect(b.locator('#grid-status')).toContainText('Winner: Asha');
+  await expect.poll(async () => (await game(a, 'grid')).winner, { timeout: 10000 }).toBe(0);   // Asha's own copy catches up
   const g = await game(a, 'grid');
   expect(g.cells[5 * 7]).toBe(0); expect(g.cells[2 * 7]).toBe(0); expect(g.line.length).toBeGreaterThanOrEqual(4);
   await a.screenshot({ path: 'test-results/connect4.png' });
@@ -78,3 +79,4 @@ test('race: reach checkpoints in order, marker follows, finishing wins', async (
   await a.screenshot({ path: 'test-results/race.png' });
   await close(a, b);
 });
+

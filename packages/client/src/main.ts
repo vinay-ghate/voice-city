@@ -16,6 +16,7 @@ import { gameChip, myGame, renderGames } from './games';
 import { nextCheckpoint } from './moreGames';
 import { addTownDetail } from './town';
 import { Animals } from './animals';
+import { Chat } from './chat';
 import * as THREE from 'three';
 
 const { profile, isNew } = loadProfile();
@@ -35,6 +36,9 @@ cam.yaw = me.ry;
 const remotes = new Remotes(world.scene);
 const muted = new Set<string>();
 let selfId: string | null = null;
+const chat = new Chat(hud, () => selfId, muted, (text) => net.send({ t: 'chat', text }));
+hud.on('btnChat', () => chat.toggle());
+window.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement)) { e.preventDefault(); chat.open(); } });
 const voice = new VoiceManager({
   send: (to, data) => net.send({ t: 'signal', to, data }),
   selfId: () => selfId,
@@ -81,7 +85,7 @@ function onMsg(m: ServerMsg) {
   const now = performance.now();
   switch (m.t) {
     case 'welcome':
-      selfId = m.id; ice = m.ice; games = m.games;
+      selfId = m.id; ice = m.ice; games = m.games; chat.reset(m.chat);
       remotes.clear();
       for (const p of m.players) {
         if (p.id === m.id) { me.x = p.state.x; me.z = p.state.z; me.speed = 0; }
@@ -93,6 +97,7 @@ function onMsg(m: ServerMsg) {
     case 'joined': remotes.add(m.player, now); refreshCount(); break;
     case 'left': remotes.remove(m.id); muted.delete(m.id); voice.closePeer(m.id); refreshCount(); break;
     case 'signal': void voice.onSignal(m.from, m.data); break;
+    case 'chat': chat.push(m.msg); break;
     case 'snap': remotes.snap(m.p, selfId, now); break;
     case 'avatar': remotes.setAvatar(m.id, m.avatar); break;
     case 'games': games = m.list; gamesChanged(); break;
@@ -170,6 +175,7 @@ net.start();
   get vehicle() { return profile.vehicle; }, get avatar() { return profile.avatar; },
   voice: { info: () => voice.info(), received: (id: string) => voice.received(id), get micOn() { return voice.micOn; } },
   mute(id: string, on: boolean) { if (on) muted.add(id); else muted.delete(id); },
+  chat: { get messages() { return chat.messages.map((x) => ({ name: x.name, text: x.text })); }, get unread() { return chat.unreadCount; } },
   get raceTarget() { return minimap.marker; },
   town: { windows: town.windows, doors: town.doors, signs: () => town.visibleSigns() },
   animals: { count: animals.list.length, kinds: [...new Set(animals.list.map((a) => a.kind))], get played() { return animals.played; }, get last() { return animals.lastCall; }, call: (i: number) => animals.call(i, me.x, me.z, Date.now()), pose: (i: number) => animalPose(animals.list[i], Date.now() / 1000) },
@@ -177,6 +183,7 @@ net.start();
   players: () => [...remotes.map.values()].map((r) => ({ id: r.id, name: r.avatar.name, age: r.avatar.age, gender: r.avatar.gender, x: r.pose.x, z: r.pose.z, v: r.v })),
   teleport(x: number, z: number) { me.x = x; me.z = z; me.speed = 0; },
 };
+
 
 
 
