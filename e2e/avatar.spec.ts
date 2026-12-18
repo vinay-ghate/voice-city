@@ -57,11 +57,16 @@ test('walking into a building is blocked', async ({ page }) => {
   const b = await page.evaluate(() => (window as any).__vc.colliders[0]);
   await page.evaluate((b) => { const v = (window as any).__vc; v.teleport(b.x, b.z - b.d / 2 - 4, 0); }, b);
   await page.keyboard.press('1');
-  await page.keyboard.down('w'); await page.waitForTimeout(3000); await page.keyboard.up('w');
+  const wall = b.z - b.d / 2;
+  await page.keyboard.down('w');
+  await page.waitForFunction((w) => (window as any).__vc.me.z > w - 0.8, wall, { timeout: 30000 });   // reached the wall (slow machines take longer)
+  await page.waitForTimeout(1500);                                                                    // keep pushing against it
+  await page.keyboard.up('w');
   const p = await vc(page);
-  expect(p.z).toBeLessThan(b.z - b.d / 2);      // stopped at the wall
-  expect(p.z).toBeGreaterThan(b.z - b.d / 2 - 1.5);
+  expect(p.z).toBeLessThan(wall);                // did not go through
+  expect(p.z).toBeGreaterThan(wall - 1.5);       // and stopped right at it
 });
+
 
 
 

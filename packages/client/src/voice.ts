@@ -6,7 +6,7 @@ interface Peer {
   id: string; pc: RTCPeerConnection; sender: RTCRtpSender | null; initiator: boolean;
   pending: RTCIceCandidateInit[]; hasRemote: boolean;
   gain: GainNode | null; analyser: AnalyserNode | null; el: HTMLAudioElement | null;
-  level: number; gainValue: number; createdAt: number; path: 'element' | 'webaudio'; receiver: RTCRtpReceiver | null;
+  level: number; gainValue: number; createdAt: number; path: 'element' | 'webaudio'; receiver: RTCRtpReceiver | null; blocked: boolean;
 }
 export interface VoiceOptions {
   send: (to: string, data: VoiceSignal) => void;
@@ -63,7 +63,7 @@ export class VoiceManager {
     // The offering side creates the audio transceiver; the answering side uses the one created by the offer.
     const tr = initiator ? pc.addTransceiver('audio', { direction: 'sendrecv' }) : null;
     if (tr && this.track) void tr.sender.replaceTrack(this.track);
-    const peer: Peer = { id, pc, sender: tr ? tr.sender : null, initiator, pending: [], hasRemote: false, gain: null, analyser: null, el: null, level: 0, gainValue: 0, createdAt: performance.now(), path: 'element', receiver: null };
+    const peer: Peer = { id, pc, sender: tr ? tr.sender : null, initiator, pending: [], hasRemote: false, gain: null, analyser: null, el: null, level: 0, gainValue: 0, createdAt: performance.now(), path: 'element', receiver: null, blocked: false };
     pc.onicecandidate = (e) => { if (e.candidate) this.o.send(id, { k: 'ice', c: e.candidate.toJSON() }); };
     pc.ontrack = (e) => { peer.receiver = e.receiver; this.tune(e.receiver); this.attach(peer, e.streams[0] ?? new MediaStream([e.track])); };
     pc.onconnectionstatechange = () => {
@@ -168,6 +168,7 @@ export class VoiceManager {
       const o = pos.get(p.id);
       const g = !o || muted.has(p.id) ? 0 : voiceGain(Math.hypot(o.x - me.x, o.z - me.z));
       p.gainValue = g;
+      if (p.el && p.el.paused && p.el.srcObject) { p.el.play().then(() => { p.blocked = false; }, () => { p.blocked = true; }); }   // autoplay can block the first play(): retry until it works
       if (p.gain) p.gain.gain.setTargetAtTime(g, this.audio().currentTime, 0.05);
       else if (p.el && p.path === 'element') p.el.volume = g;
       if (p.analyser) {
@@ -180,7 +181,7 @@ export class VoiceManager {
 
   speaking(id: string): boolean { const p = this.peers.get(id); return !!p && p.gainValue > 0 && p.level > SPEAK_LEVEL; }
   info() {
-    return [...this.peers.values()].map((p) => ({ id: p.id, state: p.pc.connectionState, gain: p.gainValue, level: p.level, path: p.path, jb: (p.receiver as unknown as { jitterBufferTarget?: number | null } | null)?.jitterBufferTarget ?? null }));
+    return [...this.peers.values()].map((p) => ({ id: p.id, state: p.pc.connectionState, ice: p.pc.iceConnectionState, playing: !!p.el && !p.el.paused, blocked: p.blocked, gain: p.gainValue, level: p.level, path: p.path, jb: (p.receiver as unknown as { jitterBufferTarget?: number | null } | null)?.jitterBufferTarget ?? null }));
   }
   /** Bytes of audio received from a peer, from WebRTC stats. */
   async received(id: string): Promise<number> {
@@ -190,6 +191,7 @@ export class VoiceManager {
   }
 }
 export { CONNECT_RADIUS, DROP_RADIUS };
+
 
 
 
