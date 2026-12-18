@@ -1,4 +1,4 @@
-import { CHAT_HISTORY, ChatMsg, IceServer, PlayerInfo, PlayerState, ServerMsg, SnapRow, parseClientMsg, randomSpawn, GameView } from '@vc/shared';
+import { CHAT_HISTORY, ChatMsg, IceServer, PlayerInfo, uniqueName, PlayerState, ServerMsg, SnapRow, parseClientMsg, randomSpawn, GameView } from '@vc/shared';
 import { GameManager } from './games';
 
 export interface Conn {
@@ -70,7 +70,9 @@ export class Hub {
       if (c.player) return;
       const sp = randomSpawn(this.rng);
       const state: PlayerState = { x: sp.x, z: sp.z, ry: 0, v: 'walk', s: 0 };
-      c.player = { id: c.id, avatar: m.avatar, state };
+      // two people never share a name: the later one gets a number (Calm Fox, Calm Fox 2)
+      const taken = [...this.conns.values()].filter((x) => x.player).map((x) => x.player!.avatar.name);
+      c.player = { id: c.id, avatar: { ...m.avatar, name: uniqueName(m.avatar.name, taken) }, state };
       c.send({ t: 'welcome', id: c.id, players: [...this.conns.values()].filter((x) => x.player).map((x) => x.player!), ice: this.ice, games: this.games.list(), chat: this.chat });
       this.broadcast({ t: 'joined', player: c.player }, c.id);
       return;
@@ -120,5 +122,6 @@ export class Hub {
   }
 }
 const round = (n: number) => Math.round(n * 100) / 100;
+
 
 

@@ -3,7 +3,7 @@
 A minimal low-poly 3D town in the browser. Everyone joins the same city, walks around, finds people, talks to nearby players with proximity voice, rides vehicles and plays small games.
 
 - **Avatar**: a random avatar (age, gender, colors, clothes) on first visit. Change name, age, gender, hair and clothes any time. Saved in your browser.
-- **Vehicles**: walk, skates, cycle, bike, car (keys 1 to 5).
+- **Vehicles**: walk, skates, cycle, bike, car (keys 1 to 5). Vehicles and walkers bump into each other (with a thud) and cannot drive through one another.
 - **Voice**: press the mic button or `M`. People within about 20 units hear you, quieter with distance. Mute anyone from the People panel.
 - **Minimap**: shows nearby people. Top of the map is where the camera looks.
 - **Games**: Tag, Ludo (classic board), Tic-Tac-Toe, Connect Four, Snakes & Ladders and a city Race with checkpoints. Open Games, create or join a lobby.
@@ -46,4 +46,5 @@ More in [docs/TESTING.md](docs/TESTING.md), [docs/ARCHITECTURE.md](docs/ARCHITEC
 ## Agents
 
 The `.kiro/` folder holds the agent team used to build this project: architect, team-lead, developer, tester, devops and docs-writer, plus skills for the PR flow, testing, Docker and docs.
+
 
