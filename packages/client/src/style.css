@@ -83,3 +83,11 @@ label.row > input[type='range'] { accent-color: var(--sage); }
 .you { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
 
 #ludo-status { gap: 10px; } #ludo-status > span { flex: 1; } .ludo-svg { max-width: 270px; }
+.ttt { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; max-width: 220px; margin: 0 auto; }
+.ttt button { aspect-ratio: 1; font-size: 34px; font-weight: 600; padding: 0; background: #fff; }
+.ttt button.win { background: var(--sage-soft); border-color: var(--sage); }
+.ttt button:disabled { opacity: 1; cursor: default; }
+.c4-drops { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; max-width: 290px; margin: 0 auto 4px; }
+.c4-drops button { padding: 0; min-height: 30px; font-size: 12px; color: var(--muted); }
+.c4-board, .snakes-svg { width: 100%; max-width: 290px; display: block; margin: 0 auto; }
+#snakes-status { gap: 8px; } #snakes-status > span { flex: 1; } #snakes-status .die { font-size: 34px; width: 46px; height: 46px; }

@@ -16,6 +16,8 @@ export class Minimap {
   private ctx: CanvasRenderingContext2D;
   /** How many other players were drawn last frame (used by tests). */
   drawn = 0;
+  /** Next race checkpoint (world x, z), shown as a marker. */
+  marker: [number, number] | null = null;
   constructor(private canvas: HTMLCanvasElement) { this.ctx = canvas.getContext('2d')!; }
 
   draw(meX: number, meZ: number, yaw: number, ry: number, remotes: Iterable<Remote>, topColor: string) {
@@ -47,6 +49,13 @@ export class Minimap {
       ctx.fillStyle = r.avatar.top; ctx.strokeStyle = '#3d4852'; ctx.lineWidth = 2.5;
       ctx.beginPath(); ctx.arc(px, py, 8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     }
+    if (this.marker) {
+      let px = c + (a * (this.marker[0] - meX) + cc * (this.marker[1] - meZ)), py = c + (b * (this.marker[0] - meX) + d * (this.marker[1] - meZ));
+      const dd = Math.hypot(px - c, py - c), max = c - 14;
+      if (dd > max) { px = c + ((px - c) / dd) * max; py = c + ((py - c) / dd) * max; }
+      ctx.fillStyle = '#8aa28f'; ctx.strokeStyle = '#3d4852'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(px, py - 11); ctx.lineTo(px + 11, py); ctx.lineTo(px, py + 11); ctx.lineTo(px - 11, py); ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
     ctx.restore();
     // me: arrow pointing along my heading relative to the camera
     ctx.fillStyle = topColor; ctx.strokeStyle = '#3d4852'; ctx.lineWidth = 3;
@@ -54,5 +63,6 @@ export class Minimap {
     ctx.beginPath(); ctx.moveTo(0, -12); ctx.lineTo(9, 9); ctx.lineTo(0, 4); ctx.lineTo(-9, 9); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
   }
 }
+
 
 
