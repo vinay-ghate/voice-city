@@ -18,7 +18,7 @@ export class GameManager {
   private games = new Map<string, Game>();
   private seq = 0;
   private tagAcc = 0;
-  constructor(private hooks: GameHooks, private rng: () => number = Math.random) {}
+  constructor(private hooks: GameHooks, private rng: () => number = Math.random, private dice: () => number = () => 1 + Math.floor(rng() * 6)) {}
 
   private view(g: Game): GameView {
     const v: GameView = { id: g.id, kind: g.kind, status: g.status, host: g.host, players: g.members.map((m) => ({ ...m })), max: GAME_MAX[g.kind] };
@@ -58,7 +58,7 @@ export class GameManager {
       case 'roll': {
         const g = mine; if (!g?.ludo || g.status !== 'playing') return;
         if (g.ludo.players[g.ludo.turn] !== id || g.ludo.roll !== null) return;
-        g.ludo = rollDice(g.ludo, 1 + Math.floor(this.rng() * 6)); this.afterLudo(g); return;
+        g.ludo = rollDice(g.ludo, this.dice()); this.afterLudo(g); return;
       }
       case 'move': {
         const g = mine; if (!g?.ludo || g.status !== 'playing') return;
@@ -104,3 +104,4 @@ export class GameManager {
     }
   }
 }
+

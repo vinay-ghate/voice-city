@@ -11,7 +11,7 @@ export default defineConfig({
     command: 'npx tsx packages/server/src/index.ts',
     url: 'http://127.0.0.1:8123/health',
     reuseExistingServer: !process.env.CI,
-    env: { PORT: '8123', HOST: '127.0.0.1', CLIENT_DIST: 'packages/client/dist' },
+    env: { VC_TEST_DICE: '6,4,6,5,2,6,3,6,1', PORT: '8123', HOST: '127.0.0.1', CLIENT_DIST: 'packages/client/dist' },
   },
   projects: [{
     name: 'chromium',
@@ -22,6 +22,7 @@ export default defineConfig({
     },
   }],
 });
+
 
 
 
