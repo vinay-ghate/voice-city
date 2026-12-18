@@ -1,5 +1,5 @@
 import './style.css';
-import { COLLIDERS, animalPose, GameView, IceServer, MoveState, ServerMsg, VEHICLES, VehicleKind, randomSpawn, stepMovement } from '@vc/shared';
+import { Body, COLLIDERS, animalPose, collideWithPlayers, VEHICLES as VEH, GameView, IceServer, MoveState, ServerMsg, VEHICLES, VehicleKind, randomSpawn, stepMovement } from '@vc/shared';
 import { createWorld, ChaseCamera } from './scene';
 import { PlayerModel } from './models';
 import { Input } from './input';
@@ -17,6 +17,7 @@ import { nextCheckpoint } from './moreGames';
 import { addTownDetail } from './town';
 import { Animals } from './animals';
 import { Chat } from './chat';
+import { playBump } from './sounds';
 import * as THREE from 'three';
 
 const { profile, isNew } = loadProfile();
@@ -88,7 +89,10 @@ function onMsg(m: ServerMsg) {
       selfId = m.id; ice = m.ice; games = m.games; chat.reset(m.chat);
       remotes.clear();
       for (const p of m.players) {
-        if (p.id === m.id) { me.x = p.state.x; me.z = p.state.z; me.speed = 0; }
+        if (p.id === m.id) {
+          me.x = p.state.x; me.z = p.state.z; me.speed = 0;
+          if (p.avatar.name !== profile.avatar.name) { setAvatar({ ...profile.avatar, name: p.avatar.name }); hud.toast(`That name was taken, so you are ${p.avatar.name}`, 4000); }
+        }
         else remotes.add(p, now);
       }
       sendState(true);
@@ -146,12 +150,24 @@ function sendState(force = false) {
   net.send({ t: 'state', state: { x: me.x, z: me.z, ry: me.ry, v: profile.vehicle, s: me.speed } });
 }
 
+const bodies: Body[] = [];
+let bumps = 0, lastBump = 0;
 let last = performance.now(), mapAt = 0, peopleAt = 0, voiceAt = 0, signAt = -1000;
 const vec = { dx: 0, dz: 0 };
 function frame(now: number) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   input.vector(cam.yaw, vec);
   Object.assign(me, stepMovement(me, vec, VEHICLES[profile.vehicle], dt));
+  if (remotes.map.size) {
+    let n = 0;
+    for (const r of remotes.map.values()) { const b = (bodies[n] ??= { x: 0, z: 0, radius: 0 }); b.x = r.pose.x; b.z = r.pose.z; b.radius = VEH[r.v].radius; n++; }
+    bodies.length = n;
+    const c = collideWithPlayers(me, VEHICLES[profile.vehicle].radius, bodies);
+    if (c.hit) {
+      me.x = c.x; me.z = c.z; me.speed = c.speed; bumps++;
+      if (c.impact > 2 && now - lastBump > 400) { lastBump = now; playBump(Math.min(1, c.impact / 12)); }
+    }
+  }
   myModel.root.position.set(me.x, 0, me.z);
   myModel.root.rotation.y = me.ry;
   myModel.animate(me.speed, dt);
@@ -176,6 +192,7 @@ net.start();
   voice: { info: () => voice.info(), received: (id: string) => voice.received(id), get micOn() { return voice.micOn; } },
   mute(id: string, on: boolean) { if (on) muted.add(id); else muted.delete(id); },
   chat: { get messages() { return chat.messages.map((x) => ({ name: x.name, text: x.text })); }, get unread() { return chat.unreadCount; } },
+  get bumps() { return bumps; },
   get raceTarget() { return minimap.marker; },
   town: { windows: town.windows, doors: town.doors, signs: () => town.visibleSigns() },
   animals: { count: animals.list.length, kinds: [...new Set(animals.list.map((a) => a.kind))], get played() { return animals.played; }, get last() { return animals.lastCall; }, call: (i: number) => animals.call(i, me.x, me.z, Date.now()), pose: (i: number) => animalPose(animals.list[i], Date.now() / 1000) },
@@ -183,6 +200,7 @@ net.start();
   players: () => [...remotes.map.values()].map((r) => ({ id: r.id, name: r.avatar.name, age: r.avatar.age, gender: r.avatar.gender, x: r.pose.x, z: r.pose.z, v: r.v })),
   teleport(x: number, z: number) { me.x = x; me.z = z; me.speed = 0; },
 };
+
 
 
 

@@ -31,3 +31,29 @@ export function stepMovement(s: MoveState, input: MoveInput, v: VehicleDef, dt: 
   if (r.hit) speed *= 0.6;
   return { x: r.x, z: r.z, ry, speed };
 }
+
+export interface Body { x: number; z: number; radius: number }
+
+/**
+ * Bump into other players and their vehicles. Every client runs this for its own character, so both sides
+ * move apart (each takes half of the overlap). Returns the corrected position and whether we hit something.
+ */
+export function collideWithPlayers(s: MoveState, radius: number, others: Iterable<Body>, boxes: Box[] = COLLIDERS): MoveState & { hit: boolean; impact: number } {
+  let { x, z, speed } = s;
+  let hit = false, impact = 0;
+  for (const o of others) {
+    let dx = x - o.x, dz = z - o.z;
+    const min = radius + o.radius, d = Math.hypot(dx, dz);
+    if (d >= min) continue;
+    if (d < 1e-6) { dx = Math.sin(s.ry); dz = Math.cos(s.ry); } else { dx /= d; dz /= d; }
+    const push = (min - d) / 2 + 0.02;
+    x += dx * push; z += dz * push;
+    // closing speed along the line between us decides how hard the bump is
+    const closing = Math.max(0, -(Math.sin(s.ry) * dx + Math.cos(s.ry) * dz)) * Math.abs(speed);
+    impact = Math.max(impact, closing);
+    hit = true;
+  }
+  if (!hit) return { ...s, hit: false, impact: 0 };
+  const r = resolveCollisions(x, z, radius, boxes);       // never get pushed into a wall
+  return { x: r.x, z: r.z, ry: s.ry, speed: speed * (impact > 1 ? 0.35 : 0.85), hit: true, impact };
+}

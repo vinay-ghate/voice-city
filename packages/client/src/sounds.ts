@@ -56,3 +56,13 @@ export function playAnimal(kind: AnimalKind, volume: number): boolean {
   }
   return true;
 }
+
+/** A short thud for vehicle bumps. volume is 0..1. */
+export function playBump(volume: number): boolean {
+  const ctx = getAudioContext();
+  if (ctx.state !== 'running' || volume <= 0.02) return false;
+  const t = ctx.currentTime + 0.01, v = Math.min(1, volume);
+  tone(ctx, { type: 'sine', f0: 140, f1: 50, t0: t, dur: 0.22, vol: 0.7 * v, band: [200, 0.5] });
+  noise(ctx, t, 0.12, 0.35 * v, 500);
+  return true;
+}

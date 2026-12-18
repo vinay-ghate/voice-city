@@ -143,5 +143,14 @@ describe('hub: games', () => {
     a.send({ t: 'game', a: { k: 'roll' } });
     expect(a.of('game').at(-1)!.game.ludo!.roll).toBe(6);
   });
-});
 
+  it('gives a later player with the same name a number, and reports it in the welcome', () => {
+    const hub = hubWith(); const a = client(hub), b = client(hub), c = client(hub);
+    a.join('Twin'); b.join('twin'); c.join('Twin');
+    expect(a.of('welcome')[0].players[0].avatar.name).toBe('Twin');
+    const mine = (x: typeof a) => x.of('welcome')[0].players.find((p) => p.id === x.c.id)!.avatar.name;
+    expect(mine(b)).toBe('twin 2');
+    expect(mine(c)).toBe('Twin 3');
+    expect(a.of('joined').map((j) => j.player.avatar.name)).toEqual(['twin 2', 'Twin 3']);
+  });
+});

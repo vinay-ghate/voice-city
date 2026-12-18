@@ -29,8 +29,8 @@ export const PALETTE = {
   shoes: ['#4a4f55', '#6b5f55', '#c9c2b4', '#3d4852'],
 };
 
-const ADJ = ['Calm', 'Quiet', 'Gentle', 'Sunny', 'Misty', 'Cozy', 'Bright', 'Mellow', 'Swift', 'Kind'];
-const NOUN = ['Fox', 'Otter', 'Heron', 'Maple', 'Pebble', 'Willow', 'Finch', 'Cedar', 'Panda', 'Lark'];
+export const ADJECTIVES = ['Calm','Quiet','Gentle','Sunny','Misty','Cozy','Bright','Mellow','Swift','Kind','Brave','Lucky','Jolly','Humble','Merry','Witty','Zesty','Breezy','Dreamy','Golden','Silver','Velvet','Amber','Coral','Jade','Ivory','Rustic','Lively','Nimble','Playful','Peaceful','Radiant','Serene','Snowy','Stormy','Sleepy','Cheery','Clever','Dapper','Eager','Fuzzy','Graceful','Hasty','Icy','Jazzy','Keen','Lazy','Minty','Noble','Proud','Quirky','Rosy','Shiny','Tidy','Urban','Vivid','Wandering','Young','Zen','Spicy','Saffron','Festive','Cosmic','Dusty','Fancy','Giddy','Hazy','Jumpy','Mighty','Odd','Plucky','Royal','Sandy','Tender','Wild','Wise','Bold','Candid','Daring'];
+export const NOUNS = ['Fox','Otter','Heron','Maple','Pebble','Willow','Finch','Cedar','Panda','Lark','Tiger','Peacock','Lotus','Mango','Banyan','Neem','Chai','Jasmine','Monsoon','Parrot','Koel','Sparrow','Elephant','Dolphin','Falcon','Gecko','Hare','Ibis','Jackal','Kite','Lynx','Mynah','Newt','Owl','Pigeon','Quail','Robin','Swan','Turtle','Wren','Yak','Zebra','River','Meadow','Breeze','Cloud','Ember','Frost','Grove','Harbor','Island','Jungle','Kettle','Lantern','Marigold','Nectar','Orchard','Petal','Quill','Ripple','Sprout','Thistle','Umbrella','Valley','Whisper','Yarrow','Bamboo','Cricket','Dahlia','Firefly','Ginger','Hibiscus','Indigo','Jaggery','Kulfi','Laddu','Nilgai','Papaya'];
 const HEX = /^#[0-9a-fA-F]{6}$/;
 export const NAME_MAX = 20;
 
@@ -38,7 +38,7 @@ type Rng = () => number;
 const pick = <T,>(a: readonly T[], r: Rng): T => a[Math.min(a.length - 1, Math.floor(r() * a.length))];
 
 export function randomName(rng: Rng = Math.random): string {
-  return `${pick(ADJ, rng)} ${pick(NOUN, rng)}`;
+  return `${pick(ADJECTIVES, rng)} ${pick(NOUNS, rng)}`;
 }
 
 export function randomAvatar(rng: Rng = Math.random): AvatarConfig {
@@ -89,3 +89,17 @@ export function heightScale(age: number): number {
   if (age >= 18) return age > 65 ? Math.max(0.94, 1 - (age - 65) * 0.002) : 1;
   return 0.55 + 0.45 * Math.max(0, (age - 3) / 15);
 }
+
+/** Make a name unique among the names in use (case-insensitive) by adding a number: Calm Fox, Calm Fox 2, Calm Fox 3. */
+export function uniqueName(name: string, taken: Iterable<string>): string {
+  const used = new Set([...taken].map((n) => n.toLowerCase()));
+  if (!used.has(name.toLowerCase())) return name;
+  for (let n = 2; n < 1000; n++) {
+    const suffix = ' ' + n;
+    const candidate = name.slice(0, NAME_MAX - suffix.length).trimEnd() + suffix;
+    if (!used.has(candidate.toLowerCase())) return candidate;
+  }
+  return name;
+}
+
+
