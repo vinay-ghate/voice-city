@@ -19,3 +19,18 @@ test('deployed site loads, connects and shows the town', async ({ page }) => {
   expect(errors).toEqual([]);
   expect(failed).toEqual([]);
 });
+
+test('two visitors on the deployed site see each other through the proxy', async ({ browser }) => {
+  const open = async (name: string) => {
+    const ctx = await browser.newContext();
+    const page = await ctx.newPage();
+    await page.addInitScript((n) => localStorage.setItem('vc.profile.v1', JSON.stringify({ avatar: { name: n, age: 30, gender: 'female' }, vehicle: 'walk' })), name);
+    await page.goto(url!);
+    await page.waitForFunction(() => (window as any).__vc?.online && (window as any).__vc.id, null, { timeout: 30000 });
+    return page;
+  };
+  const a = await open('LiveCheckA'), b = await open('LiveCheckB');
+  await expect.poll(() => a.evaluate(() => (window as any).__vc.players().map((p: any) => p.name)), { timeout: 20000 }).toContain('LiveCheckB');
+  await expect.poll(() => b.evaluate(() => (window as any).__vc.players().map((p: any) => p.name)), { timeout: 20000 }).toContain('LiveCheckA');
+  await a.close(); await b.close();
+});
