@@ -16,15 +16,24 @@ export class Input {
     });
     window.addEventListener('keyup', (e) => this.keys.delete(e.key.toLowerCase()));
     window.addEventListener('blur', () => this.keys.clear());
-    let drag: { id: number; x: number; y: number } | null = null;
-    canvas.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse' || !joystick) drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; });
-    window.addEventListener('pointermove', (e) => {
-      if (!drag || e.pointerId !== drag.id) return;
-      this.h.onRotate(-(e.clientX - drag.x) * 0.006, (e.clientY - drag.y) * 0.004);
-      drag.x = e.clientX; drag.y = e.clientY;
+    // One pointer (mouse or finger) drags the camera; two fingers pinch to zoom.
+    const ptrs = new Map<number, { x: number; y: number }>();
+    let pinch = 0;
+    const span = () => { const [a, b] = [...ptrs.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+    canvas.addEventListener('pointerdown', (e) => {
+      canvas.setPointerCapture?.(e.pointerId);
+      ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (ptrs.size === 2) pinch = span();
     });
-    window.addEventListener('pointerup', (e) => { if (drag && e.pointerId === drag.id) drag = null; });
-    canvas.addEventListener('wheel', (e) => { e.preventDefault(); this.h.onZoom(Math.sign(e.deltaY) * 1.2); }, { passive: false });
+    canvas.addEventListener('pointermove', (e) => {
+      const p = ptrs.get(e.pointerId); if (!p) return;
+      const dx = e.clientX - p.x, dy = e.clientY - p.y;
+      p.x = e.clientX; p.y = e.clientY;
+      if (ptrs.size === 1) this.h.onRotate(-dx * 0.006, dy * 0.004);
+      else if (ptrs.size === 2) { const s = span(); this.h.onZoom((pinch - s) * 0.04); pinch = s; }
+    });
+    const up = (e: PointerEvent) => { ptrs.delete(e.pointerId); pinch = ptrs.size === 2 ? span() : 0; };
+    canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);    canvas.addEventListener('wheel', (e) => { e.preventDefault(); this.h.onZoom(Math.sign(e.deltaY) * 1.2); }, { passive: false });
     if (joystick) this.bindJoystick(joystick);
   }
   private bindJoystick(el: HTMLElement) {
@@ -55,3 +64,4 @@ export class Input {
   }
 }
 const isTyping = (t: EventTarget | null) => t instanceof HTMLElement && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA');
+

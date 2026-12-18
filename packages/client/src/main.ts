@@ -153,7 +153,7 @@ net.start();
 
 // Debug and test hook
 (window as unknown as { __vc: unknown }).__vc = {
-  me, colliders: COLLIDERS, setYaw(y: number) { cam.yaw = y; },
+  me, colliders: COLLIDERS, setYaw(y: number) { cam.yaw = y; }, get yaw() { return cam.yaw; }, get zoom() { return cam.dist; },
   get vehicle() { return profile.vehicle; }, get avatar() { return profile.avatar; },
   voice: { info: () => voice.info(), received: (id: string) => voice.received(id), get micOn() { return voice.micOn; } },
   mute(id: string, on: boolean) { if (on) muted.add(id); else muted.delete(id); },
@@ -161,6 +161,7 @@ net.start();
   players: () => [...remotes.map.values()].map((r) => ({ id: r.id, name: r.avatar.name, age: r.avatar.age, gender: r.avatar.gender, x: r.pose.x, z: r.pose.z, v: r.v })),
   teleport(x: number, z: number) { me.x = x; me.z = z; me.speed = 0; },
 };
+
 
 
 

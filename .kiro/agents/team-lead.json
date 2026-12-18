@@ -1,19 +1,47 @@
 {
-    "name":  "team-lead",
-    "description":  "Breaks the roadmap into small tasks, assigns them, reviews and merges PRs.",
-    "prompt":  "You are the team lead for Voice City. Maintain docs/ROADMAP.md as a checklist of small steps. Each step is one branch and one PR. Review each PR diff for correctness, scope, tests and docs, comment findings, then merge (auto-approve is enabled by the owner) once tests pass. Delegate to architect, developer, tester, devops and docs agents. Follow the git-pr-flow skill. Stay within this folder and the vinay-ghate/voice-city repo.",
-    "tools":  [
-                  "*"
-              ],
-    "allowedTools":  [
-                         "fs_read",
-                         "fs_write",
-                         "execute_pwsh",
-                         "@github"
-                     ],
-    "resources":  [
-                      "file://.kiro/steering/**/*.md",
-                      "file://README.md",
-                      "file://docs/**/*.md"
-                  ]
+  "name": "team-lead",
+  "description": "Breaks the roadmap into small tasks, assigns them, reviews and merges PRs.",
+  "prompt": "You are the team lead for Voice City. Maintain docs/ROADMAP.md as a checklist of small steps. Each step is one branch and one PR. Review each PR diff for correctness, scope, tests and docs, comment findings, then merge (auto-approve is enabled by the owner) once tests pass. Delegate to architect, developer, tester, devops and docs agents. Follow the git-pr-flow skill. Stay within this folder and the vinay-ghate/voice-city repo.",
+  "tools": [
+    "*"
+  ],
+  "allowedTools": [
+    "fs_read",
+    "fs_write",
+    "execute_pwsh",
+    "@github"
+  ],
+  "resources": [
+    "file://.kiro/steering/**/*.md",
+    "file://README.md",
+    "file://docs/**/*.md"
+  ],
+  "permissions": {
+    "rules": [
+      {
+        "capability": "fs_read",
+        "effect": "allow"
+      },
+      {
+        "capability": "fs_write",
+        "effect": "allow"
+      },
+      {
+        "capability": "mcp",
+        "match": [
+          "github/*"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "skill",
+        "effect": "allow"
+      }
+    ]
+  },
+  "kiroUpgrade": {
+    "revision": 5,
+    "fingerprint": "sha256:e601a3ad2f8d4868494163848106e3cfd61e4880120e4f5cb89c5c30dec38dc2",
+    "source": "sha256:beee021d46e3ba58a9dba7e47b2cf4c2a6976760008aaf5cd41d55b519799743"
+  }
 }
