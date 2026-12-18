@@ -66,3 +66,25 @@ export function playBump(volume: number): boolean {
   noise(ctx, t, 0.12, 0.35 * v, 500);
   return true;
 }
+
+/** Horn, bell or whistle depending on the vehicle. volume is 0..1. */
+export function playHorn(kind: 'walk' | 'skates' | 'cycle' | 'bike' | 'car', volume: number): boolean {
+  const ctx = getAudioContext();
+  if (ctx.state !== 'running' || volume <= 0.02) return false;
+  const t = ctx.currentTime + 0.01, v = Math.min(1, volume);
+  switch (kind) {
+    case 'car':
+      tone(ctx, { type: 'square', f0: 349, f1: 349, t0: t, dur: 0.5, vol: 0.35 * v, band: [900, 0.9] });
+      tone(ctx, { type: 'square', f0: 440, f1: 440, t0: t, dur: 0.5, vol: 0.35 * v, band: [900, 0.9] });
+      break;
+    case 'bike':
+      for (const dt of [0, 0.22]) tone(ctx, { type: 'square', f0: 560, f1: 540, t0: t + dt, dur: 0.14, vol: 0.4 * v, band: [1100, 1.2] });
+      break;
+    case 'cycle':
+      for (const dt of [0, 0.26]) { tone(ctx, { type: 'sine', f0: 2093, f1: 2093, t0: t + dt, dur: 0.5, vol: 0.4 * v, band: [2100, 6] }); tone(ctx, { type: 'sine', f0: 3136, f1: 3136, t0: t + dt, dur: 0.35, vol: 0.18 * v, band: [3100, 6] }); }
+      break;
+    default:
+      tone(ctx, { type: 'sine', f0: 1700, f1: 2500, t0: t, dur: 0.3, vol: 0.4 * v, band: [2000, 3], vibrato: 18 });
+  }
+  return true;
+}

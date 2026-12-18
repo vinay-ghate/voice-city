@@ -1,6 +1,6 @@
 import { VEHICLE_KINDS, VehicleKind } from '@vc/shared';
 
-export interface InputHandlers { onVehicle: (k: VehicleKind) => void; onMic: () => void; onRotate: (dyaw: number, dpitch: number) => void; onZoom: (d: number) => void }
+export interface InputHandlers { onVehicle: (k: VehicleKind) => void; onMic: () => void; onRotate: (dyaw: number, dpitch: number) => void; onZoom: (d: number) => void; onHorn?: () => void }
 
 /** Keyboard, mouse-drag camera, wheel zoom, and a touch joystick. */
 export class Input {
@@ -13,6 +13,7 @@ export class Input {
       this.keys.add(k);
       if (k >= '1' && k <= '5') this.h.onVehicle(VEHICLE_KINDS[Number(k) - 1]);
       if (k === 'm') this.h.onMic();
+      if (k === 'h' && !e.repeat) this.h.onHorn?.();
     });
     window.addEventListener('keyup', (e) => this.keys.delete(e.key.toLowerCase()));
     window.addEventListener('blur', () => this.keys.clear());
@@ -51,6 +52,14 @@ export class Input {
     const end = (e: PointerEvent) => { if (e.pointerId !== id) return; id = -1; this.joy.x = this.joy.y = 0; if (knob) knob.style.transform = ''; };
     el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
   }
+  /** Character-relative axes: fwd (back -1 .. forward 1) and turn (right -1 .. left 1). */
+  axes(out = { fwd: 0, turn: 0 }): { fwd: number; turn: number } {
+    const k = this.keys;
+    out.fwd = Math.max(-1, Math.min(1, (k.has('w') || k.has('arrowup') ? 1 : 0) - (k.has('s') || k.has('arrowdown') ? 1 : 0) - this.joy.y));
+    out.turn = Math.max(-1, Math.min(1, (k.has('a') || k.has('arrowleft') ? 1 : 0) - (k.has('d') || k.has('arrowright') ? 1 : 0) - this.joy.x));
+    if (k.has('q')) this.h.onRotate(0.03, 0); if (k.has('e')) this.h.onRotate(-0.03, 0);
+    return out;
+  }
   /** Desired world-space direction (magnitude 0..1) given the camera yaw. */
   vector(yaw: number, out = { dx: 0, dz: 0 }): { dx: number; dz: number } {
     const k = this.keys;
@@ -64,4 +73,5 @@ export class Input {
   }
 }
 const isTyping = (t: EventTarget | null) => t instanceof HTMLElement && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA');
+
 

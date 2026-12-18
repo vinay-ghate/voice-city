@@ -100,3 +100,18 @@ label.row > input[type='range'] { accent-color: var(--sage); }
 .chat-text { overflow-wrap: anywhere; white-space: pre-wrap; }
 .chat-form { display: flex; gap: 8px; }
 .chat-form input { flex: 1; min-width: 0; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; min-height: 38px; color: var(--ink); }
+.bar .horn { margin-left: 6px; border-left: 1px solid var(--line); border-radius: 0 10px 10px 0; }
+#btnHelp { width: 38px; padding: 0; font-weight: 700; }
+.help-h { margin: 6px 0 0; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.help-row { display: grid; grid-template-columns: 1fr; gap: 2px; justify-content: start; }
+.check { display: flex; gap: 8px; align-items: center; font-size: 14px; }
+.check input { width: 18px; height: 18px; accent-color: var(--sage); }
+.hint-chip { display: none; position: absolute; background: var(--ink); color: var(--bg); font-size: 11px; padding: 3px 8px; border-radius: 6px; white-space: nowrap; pointer-events: none; z-index: 6; }
+body.hints #minimapHint { display: block; right: 12px; bottom: 168px; }
+body.hints #joyHint { display: block; left: 12px; bottom: 208px; }
+body.hints [data-hint] { position: relative; outline: 2px solid var(--blue); outline-offset: 2px; }
+body.hints [data-hint]::after { content: attr(data-hint); position: absolute; top: calc(100% + 8px); left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--bg); font-size: 11px; font-weight: 500; padding: 3px 8px; border-radius: 6px; white-space: nowrap; pointer-events: none; z-index: 6; }
+body.hints .tr [data-hint]::after { left: auto; right: 0; transform: none; }
+body.hints .tl [data-hint]::after { left: 0; transform: none; }
+body.hints .bl [data-hint]::after, body.hints .bar [data-hint]::after { top: auto; bottom: calc(100% + 8px); }
+body.hints .tr > :nth-child(even)[data-hint]::after { top: calc(100% + 32px); }

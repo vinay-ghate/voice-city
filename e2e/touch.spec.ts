@@ -25,9 +25,10 @@ test('android: drag rotates the camera, pinch zooms, joystick moves', async ({ p
 
   const box = (await page.locator('#joystick').boundingBox())!;
   const cx = box.x + box.width / 2, cy = box.y + box.height / 2;
-  await page.evaluate(() => (window as any).__vc.teleport(-20, -90));
+  await page.evaluate(() => (window as any).__vc.teleport(-20, -90, 0));
   await touch('touchStart', [{ x: cx, y: cy }]);
   await touch('touchMove', [{ x: cx, y: cy - 40 }]);
   await page.waitForFunction(() => (window as any).__vc.me.speed > 1, null, { timeout: 15000 });
   await touch('touchEnd', []);
 });
+

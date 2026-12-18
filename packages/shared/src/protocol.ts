@@ -39,13 +39,15 @@ export type ClientMsg =
   | { t: 'state'; state: PlayerState }
   | { t: 'signal'; to: string; data: unknown }
   | { t: 'game'; a: GameAction }
-  | { t: 'chat'; text: string };
+  | { t: 'chat'; text: string }
+  | { t: 'horn' };
 
 /** Snapshot row: [id, x, z, ry, vehicle, speed] */
 export type SnapRow = [string, number, number, number, VehicleKind, number];
 export type ServerMsg =
   | { t: 'welcome'; id: string; players: PlayerInfo[]; ice: IceServer[]; games: GameView[]; chat: ChatMsg[] }
   | { t: 'chat'; msg: ChatMsg }
+  | { t: 'horn'; id: string; v: VehicleKind }
   | { t: 'joined'; player: PlayerInfo }
   | { t: 'left'; id: string }
   | { t: 'snap'; p: SnapRow[] }
@@ -93,9 +95,11 @@ export function parseClientMsg(raw: string): ClientMsg | null {
       if (typeof m.to === 'string' && m.to.length <= 64 && m.data !== undefined && JSON.stringify(m.data).length <= 6000) return { t: 'signal', to: m.to, data: m.data };
       return null;
     case 'game': { const a = sanitizeAction(m.a); return a ? { t: 'game', a } : null; }
+    case 'horn': return { t: 'horn' };
     case 'chat': { const text = sanitizeChat(m.text); return text ? { t: 'chat', text } : null; }
     default: return null;
   }
 }
+
 
 

@@ -23,6 +23,10 @@
 | Tic-Tac-Toe, Connect Four, Snakes & Ladders, Race | `e2e/boardgames.spec.ts`, `shared/test/boardgames.test.ts` |
 | Vehicles bump into players and cannot overlap | `e2e/collisions-names.spec.ts`, `shared/test/collisions-names.test.ts` |
 | Random two-word names; duplicate names get a number | `e2e/collisions-names.spec.ts`, `shared/test/collisions-names.test.ts`, `server/test/hub.test.ts` |
+| W/A/S/D follow the character, camera swings back, camera-relative style is a setting | `e2e/controls.spec.ts`, `shared/test/drive.test.ts`, `client/test/settings.test.ts` |
+| Windows, door, roof hide with a building when the camera is inside | `e2e/controls.spec.ts`, `shared/test/drive.test.ts` (`buildingAt`) |
+| Horn: nearby players hear it, rate limited | `e2e/controls.spec.ts`, `server/test/horn.test.ts` |
+| Help panel and button labels | `e2e/controls.spec.ts` |
 | Vehicles have wheels | `client/test/vehicles.test.ts` |
 | Android: one-finger camera, pinch zoom, joystick | `e2e/touch.spec.ts` (Pixel 7 emulation, real touch events) |
 | Voice connects before you are in earshot, low-latency playback | `e2e/voice.spec.ts` |
@@ -47,5 +51,6 @@ Headless Chromium renders with a software GL driver, so the page runs at a low f
 - Real microphones and speakers (the e2e tests use Chrome's fake audio device and check received audio bytes and gain values).
 - Voice across NAT. This needs a TURN server, set through `ICE_SERVERS` (see DEPLOY.md).
 - Load testing with many players.
+
 
 
