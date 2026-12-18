@@ -51,7 +51,7 @@ The client uses relative asset paths and a relative WebSocket address, so it wor
 
 ```
 handle /voice-city {
-	redir /voice-city/ permanent
+	redir * /voice-city/ permanent
 }
 handle_path /voice-city/* {
 	reverse_proxy 127.0.0.1:8091
@@ -59,3 +59,4 @@ handle_path /voice-city/* {
 ```
 
 Run the container on a free local port, for example `docker run -d --name voice-city --restart unless-stopped -p 127.0.0.1:8091:8080 voice-city:latest`. WebSocket upgrades work through `reverse_proxy` without extra settings. Smoke test the deployed site with `LIVE_URL=https://your.domain/voice-city/ npx playwright test e2e/live.spec.ts`.
+
