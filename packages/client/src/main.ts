@@ -1,5 +1,5 @@
 import './style.css';
-import { COLLIDERS, GameView, IceServer, MoveState, ServerMsg, VEHICLES, VehicleKind, randomSpawn, stepMovement } from '@vc/shared';
+import { COLLIDERS, animalPose, GameView, IceServer, MoveState, ServerMsg, VEHICLES, VehicleKind, randomSpawn, stepMovement } from '@vc/shared';
 import { createWorld, ChaseCamera } from './scene';
 import { PlayerModel } from './models';
 import { Input } from './input';
@@ -14,6 +14,8 @@ import { VoiceManager } from './voice';
 import { DROP_RADIUS } from './voicePlan';
 import { gameChip, myGame, renderGames } from './games';
 import { nextCheckpoint } from './moreGames';
+import { addTownDetail } from './town';
+import { Animals } from './animals';
 import * as THREE from 'three';
 
 const { profile, isNew } = loadProfile();
@@ -21,6 +23,8 @@ const hud = new Hud();
 const world = createWorld(document.getElementById('scene') as HTMLCanvasElement);
 const cam = new ChaseCamera();
 const minimap = new Minimap(hud.minimap);
+const town = addTownDetail(world.scene);
+const animals = new Animals(world.scene);
 
 const sp = randomSpawn();
 const me: MoveState = { x: sp.x, z: sp.z, ry: Math.random() * Math.PI * 2, speed: 0 };
@@ -137,7 +141,7 @@ function sendState(force = false) {
   net.send({ t: 'state', state: { x: me.x, z: me.z, ry: me.ry, v: profile.vehicle, s: me.speed } });
 }
 
-let last = performance.now(), mapAt = 0, peopleAt = 0, voiceAt = 0;
+let last = performance.now(), mapAt = 0, peopleAt = 0, voiceAt = 0, signAt = -1000;
 const vec = { dx: 0, dz: 0 };
 function frame(now: number) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
@@ -147,6 +151,8 @@ function frame(now: number) {
   myModel.root.rotation.y = me.ry;
   myModel.animate(me.speed, dt);
   remotes.update(now, dt);
+  animals.update(Date.now(), me.x, me.z);
+  if (now - signAt > 400) { signAt = now; town.update(me.x, me.z); }
   sendState();
   cam.update(world.camera, me.x, me.z, dt);
   world.render();
@@ -165,10 +171,15 @@ net.start();
   voice: { info: () => voice.info(), received: (id: string) => voice.received(id), get micOn() { return voice.micOn; } },
   mute(id: string, on: boolean) { if (on) muted.add(id); else muted.delete(id); },
   get raceTarget() { return minimap.marker; },
+  town: { windows: town.windows, doors: town.doors, signs: () => town.visibleSigns() },
+  animals: { count: animals.list.length, kinds: [...new Set(animals.list.map((a) => a.kind))], get played() { return animals.played; }, get last() { return animals.lastCall; }, call: (i: number) => animals.call(i, me.x, me.z, Date.now()), pose: (i: number) => animalPose(animals.list[i], Date.now() / 1000) },
   get id() { return selfId; }, get minimapCount() { return minimap.drawn; }, get online() { return net.status === 'online'; }, get ice() { return ice; }, get games() { return games; },
   players: () => [...remotes.map.values()].map((r) => ({ id: r.id, name: r.avatar.name, age: r.avatar.age, gender: r.avatar.gender, x: r.pose.x, z: r.pose.z, v: r.v })),
   teleport(x: number, z: number) { me.x = x; me.z = z; me.speed = 0; },
 };
+
+
+
 
 
 

@@ -1,4 +1,5 @@
 import { IceServer, voiceGain } from '@vc/shared';
+import { getAudioContext } from './audioCtx';
 import { CONNECT_RADIUS, DROP_RADIUS, Located, isInitiator, parseVoiceSignal, planPeers, VoiceSignal } from './voicePlan';
 
 interface Peer {
@@ -36,8 +37,7 @@ export class VoiceManager {
   }
 
   private audio(): AudioContext {
-    if (!this.ctx) this.ctx = new AudioContext({ latencyHint: 'interactive' });
-    return this.ctx;
+    return getAudioContext();
   }
 
   async setMic(on: boolean): Promise<void> {
@@ -187,6 +187,7 @@ export class VoiceManager {
   }
 }
 export { CONNECT_RADIUS, DROP_RADIUS };
+
 
 
 

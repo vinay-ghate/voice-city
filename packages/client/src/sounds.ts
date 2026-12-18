@@ -1,0 +1,58 @@
+import { AnimalKind } from '@vc/shared';
+import { getAudioContext } from './audioCtx';
+
+let master: GainNode | null = null;
+function out(ctx: AudioContext): GainNode {
+  if (!master) { master = ctx.createGain(); master.gain.value = 0.8; master.connect(ctx.destination); }
+  return master;
+}
+
+interface ToneOpts { type: OscillatorType; f0: number; f1?: number; fMid?: number; t0: number; dur: number; vol: number; band?: [number, number]; vibrato?: number }
+
+function tone(ctx: AudioContext, o: ToneOpts) {
+  const osc = ctx.createOscillator(), g = ctx.createGain(), filt = ctx.createBiquadFilter();
+  osc.type = o.type;
+  osc.frequency.setValueAtTime(o.f0, o.t0);
+  if (o.fMid) osc.frequency.linearRampToValueAtTime(o.fMid, o.t0 + o.dur * 0.45);
+  osc.frequency.linearRampToValueAtTime(o.f1 ?? o.f0, o.t0 + o.dur);
+  filt.type = 'bandpass'; filt.frequency.value = o.band?.[0] ?? 1200; filt.Q.value = o.band?.[1] ?? 0.8;
+  g.gain.setValueAtTime(0.0001, o.t0);
+  g.gain.exponentialRampToValueAtTime(o.vol, o.t0 + Math.min(0.05, o.dur * 0.2));
+  g.gain.exponentialRampToValueAtTime(0.0001, o.t0 + o.dur);
+  if (o.vibrato) { const lfo = ctx.createOscillator(), lg = ctx.createGain(); lfo.frequency.value = o.vibrato; lg.gain.value = o.f0 * 0.03; lfo.connect(lg); lg.connect(osc.frequency); lfo.start(o.t0); lfo.stop(o.t0 + o.dur + 0.05); }
+  osc.connect(filt); filt.connect(g); g.connect(out(ctx));
+  osc.start(o.t0); osc.stop(o.t0 + o.dur + 0.05);
+}
+
+function noise(ctx: AudioContext, t0: number, dur: number, vol: number, freq: number) {
+  const n = Math.max(1, Math.floor(ctx.sampleRate * dur));
+  const buf = ctx.createBuffer(1, n, ctx.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+  const src = ctx.createBufferSource(); src.buffer = buf;
+  const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = 1.2;
+  const g = ctx.createGain(); g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  src.connect(f); f.connect(g); g.connect(out(ctx)); src.start(t0);
+}
+
+/** Synthesised animal calls (no audio files). volume is 0..1. Returns false if audio is not running yet. */
+export function playAnimal(kind: AnimalKind, volume: number): boolean {
+  const ctx = getAudioContext();
+  if (ctx.state !== 'running' || volume <= 0.01) return false;
+  const t = ctx.currentTime + 0.02, v = Math.min(1, volume);
+  switch (kind) {
+    case 'dog':
+      for (const dt of [0, 0.24]) { tone(ctx, { type: 'sawtooth', f0: 420, f1: 190, t0: t + dt, dur: 0.14, vol: 0.5 * v, band: [900, 1.2] }); noise(ctx, t + dt, 0.08, 0.25 * v, 1200); }
+      break;
+    case 'cat':
+      tone(ctx, { type: 'triangle', f0: 470, fMid: 860, f1: 520, t0: t, dur: 0.75, vol: 0.45 * v, band: [1400, 1.6], vibrato: 7 });
+      break;
+    case 'cow':
+      tone(ctx, { type: 'sawtooth', f0: 140, fMid: 118, f1: 92, t0: t, dur: 1.5, vol: 0.55 * v, band: [520, 1.1], vibrato: 5 });
+      tone(ctx, { type: 'square', f0: 70, f1: 50, t0: t, dur: 1.4, vol: 0.12 * v, band: [200, 0.7] });
+      break;
+    case 'peacock':
+      for (const dt of [0, 0.85]) tone(ctx, { type: 'sawtooth', f0: 700, fMid: 1350, f1: 880, t0: t + dt, dur: 0.6, vol: 0.4 * v, band: [1600, 3], vibrato: 9 });
+      break;
+  }
+  return true;
+}
