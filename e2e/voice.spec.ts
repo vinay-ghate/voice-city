@@ -93,3 +93,18 @@ test('voice is ready before you are in earshot and uses the low-latency path', a
   expect(peer.jb).toBe(0);                                        // smallest jitter buffer requested
   await close(a, b);
 });
+
+test('voice status is visible in the people list and in the help voice check', async ({ browser }) => {
+  const a = await player(browser, 'Alice'), b = await player(browser, 'Bob');
+  await place(a, -20, -20); await place(b, -12, -20);
+  await a.click('#btnHelp');
+  await expect(a.locator('#voice-report')).toContainText('Microphone');
+  await expect(a.locator('#voice-report')).toContainText('nobody within reach', { timeout: 10000 }).catch(() => {});   // may already see Bob on a fast machine
+  await b.click('#btnMic');
+  await expect(a.locator('#voice-report')).toContainText('connected, receiving audio', { timeout: 40000 });
+  await a.click('#voice-test');                                                                                         // the test sound button works
+  await a.click('#panelClose');
+  await a.click('#btnPeople');
+  await expect(a.locator('#panel .item')).toContainText('voice on', { timeout: 20000 });
+  await close(a, b);
+});

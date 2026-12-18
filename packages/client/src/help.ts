@@ -13,7 +13,17 @@ const BUTTONS: [string, string][] = [
 ];
 
 /** Help panel: controls, what each button does, and two settings. */
-export function renderHelp(body: HTMLElement, settings: Settings, onChange: (s: Settings) => void): void {
+export interface VoiceReport { mic: boolean; audio: string; peers: { name: string; state: string; ice: string; playing: boolean; blocked: boolean; gain: number; bytes: number }[] }
+export interface HelpTools { voiceReport: () => Promise<VoiceReport>; testSound: () => void }
+
+const peerText = (p: VoiceReport['peers'][number]) => {
+  if (p.blocked) return 'your browser blocked playback: click anywhere on the page';
+  if (p.state === 'connected') return p.bytes > 0 ? (p.gain > 0 ? 'connected, receiving audio' : 'connected, but out of hearing range') : 'connected, but they are silent (their mic is off or muted)';
+  if (p.state === 'failed' || p.state === 'disconnected' || p.ice === 'failed') return 'cannot connect: a network blocks direct voice (a relay server is needed)';
+  return 'connecting...';
+};
+
+export function renderHelp(body: HTMLElement, settings: Settings, onChange: (s: Settings) => void, tools?: HelpTools): void {
   body.replaceChildren();
   const section = (title: string, rows: [string, string][]) => {
     const list = el('div', { class: 'list' });
@@ -32,6 +42,25 @@ export function renderHelp(body: HTMLElement, settings: Settings, onChange: (s: 
     el('label', { class: 'row' }, 'Movement style', style),
     el('label', { class: 'check' }, hints, ' Highlight and label every button'),
   );
+  if (tools) {
+    const report = el('div', { class: 'list', id: 'voice-report' });
+    const test = el('button', { type: 'button', id: 'voice-test' }, 'Play test sound');
+    test.addEventListener('click', () => tools.testSound());
+    body.append(el('h3', { class: 'help-h' }, 'Voice check'), report, el('div', { class: 'actions' }, test));
+    const paint = async () => {
+      const r = await tools.voiceReport();
+      const rows: [string, string][] = [
+        ['Microphone', r.mic ? 'on' : 'off (press the Mic button to talk)'],
+        ['Sound output', r.audio === 'running' ? 'ready' : 'waiting for a click or key press'],
+      ];
+      if (!r.peers.length) rows.push(['Nearby voice', 'nobody within reach: stand inside the dashed circle on the minimap']);
+      for (const p of r.peers) rows.push([p.name, peerText(p)]);
+      report.replaceChildren(...rows.map(([a, b]) => el('div', { class: 'item help-row' }, el('b', {}, a), el('span', { class: 'muted' }, b))));
+    };
+    void paint();
+    const timer = window.setInterval(() => { if (!body.isConnected) { clearInterval(timer); return; } void paint(); }, 2000);
+  }
   section('Controls', KEYS);
   section('What the buttons do', BUTTONS);
 }
+

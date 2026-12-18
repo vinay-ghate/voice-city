@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { CONNECT_RADIUS, CONNECT_TIMEOUT_MS, DROP_RADIUS, isInitiator, isStuck, parseVoiceSignal, planPeers } from '../src/voicePlan';
+import { CONNECT_RADIUS, CONNECT_TIMEOUT_MS, ICE_TIMEOUT_MS, DROP_RADIUS, isInitiator, isStuck, parseVoiceSignal, planPeers } from '../src/voicePlan';
 import { VOICE_RADIUS } from '@vc/shared';
 
 const me = { x: 0, z: 0 };
@@ -31,11 +31,18 @@ describe('signaling helpers', () => {
 });
 
 describe('stuck connections', () => {
-  it('a peer that is not connected after the timeout is retried, a connected one is kept', () => {
+  it('no answer after a few seconds is retried', () => {
     expect(isStuck('new', CONNECT_TIMEOUT_MS + 1)).toBe(true);
-    expect(isStuck('connecting', CONNECT_TIMEOUT_MS + 1)).toBe(true);
     expect(isStuck('new', 1000)).toBe(false);
-    expect(isStuck('connected', CONNECT_TIMEOUT_MS * 10)).toBe(false);
+  });
+  it('a slow but progressing negotiation is NOT cut off early (regression: voice never connected on slow networks)', () => {
+    expect(isStuck('connecting', CONNECT_TIMEOUT_MS * 3)).toBe(false);
+    expect(isStuck('connecting', ICE_TIMEOUT_MS - 1000)).toBe(false);
+    expect(isStuck('connecting', ICE_TIMEOUT_MS + 1)).toBe(true);
+  });
+  it('failed or dropped connections are retried, connected ones are kept', () => {
+    expect(isStuck('failed', CONNECT_TIMEOUT_MS + 1)).toBe(true);
+    expect(isStuck('disconnected', CONNECT_TIMEOUT_MS + 1)).toBe(true);
+    expect(isStuck('connected', ICE_TIMEOUT_MS * 10)).toBe(false);
   });
 });
-

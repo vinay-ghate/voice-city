@@ -20,6 +20,7 @@ import { Chat } from './chat';
 import { playBump, playHorn } from './sounds';
 import { loadSettings, saveSettings, Settings } from './settings';
 import { renderHelp } from './help';
+import { getAudioContext } from './audioCtx';
 import * as THREE from 'three';
 
 const { profile, isNew } = loadProfile();
@@ -41,7 +42,7 @@ const muted = new Set<string>();
 let selfId: string | null = null;
 const chat = new Chat(hud, () => selfId, muted, (text) => net.send({ t: 'chat', text }));
 hud.on('btnChat', () => chat.toggle());
-hud.on('btnHelp', () => hud.togglePanel('help', 'Help and settings', (b) => renderHelp(b, settings, applySettings)));
+hud.on('btnHelp', () => hud.togglePanel('help', 'Help and settings', (b) => renderHelp(b, settings, applySettings, { voiceReport, testSound: () => { void getAudioContext().resume(); playHorn('car', 0.5); } })));
 window.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement)) { e.preventDefault(); chat.open(); } });
 const voice = new VoiceManager({
   send: (to, data) => net.send({ t: 'signal', to, data }),
@@ -153,6 +154,20 @@ hud.buildVehicleBar(setVehicle, doHorn);
 hud.setVehicle(profile.vehicle);
 hud.setMe(profile.avatar);
 hud.on('me', () => hud.togglePanel('editor', 'Your avatar', (body) => renderEditor(body, profile.avatar, setAvatar)));
+async function voiceReport() {
+  const peers = await Promise.all(voice.info().map(async (p) => ({ ...p, name: remotes.map.get(p.id)?.avatar.name ?? 'Player', bytes: await voice.received(p.id) })));
+  return { mic: voice.micOn, audio: getAudioContext().state, peers };
+}
+// Tell the user when voice to someone cannot connect, instead of failing silently.
+const warned = new Map<string, number>();
+window.setInterval(() => {
+  for (const p of voice.info()) {
+    if (p.state !== 'failed' && p.ice !== 'failed') continue;
+    if (performance.now() - (warned.get(p.id) ?? -1e9) < 60000) continue;
+    warned.set(p.id, performance.now());
+    hud.toast(`Voice to ${remotes.map.get(p.id)?.avatar.name ?? 'a player'} cannot connect: a network is blocking direct voice.`, 6000);
+  }
+}, 2000);
 const speaking = (id: string) => voice.speaking(id);
 async function toggleMic() {
   if (voice.micOn) { await voice.setMic(false); hud.setMic(false); return; }
@@ -161,7 +176,8 @@ async function toggleMic() {
   catch (e) { hud.setMic(false); hud.toast(e instanceof Error && e.name === 'NotAllowedError' ? 'Microphone permission was denied. Allow it in your browser to talk.' : e instanceof Error ? e.message : 'Microphone unavailable', 4500); }
 }
 hud.on('btnMic', () => { void toggleMic(); });
-const peoplePanel = () => hud.openPanel('people', 'People nearby', (b) => renderPeople(b, remotes.map, me, muted, speaking, (id) => { muted.has(id) ? muted.delete(id) : muted.add(id); peoplePanel(); }));
+const voiceText = (id: string) => { const p = voice.info().find((x) => x.id === id); return !p ? '' : p.state === 'connected' ? 'voice on' : p.state === 'failed' || p.ice === 'failed' ? 'voice failed' : 'voice connecting'; };
+const peoplePanel = () => hud.openPanel('people', 'People nearby', (b) => renderPeople(b, remotes.map, me, muted, speaking, (id) => { muted.has(id) ? muted.delete(id) : muted.add(id); peoplePanel(); }, voiceText));
 hud.on('btnPeople', () => (hud.panelId === 'people' ? hud.closePanel() : peoplePanel()));
 if (isNew) hud.toast(`Welcome, ${profile.avatar.name}. Click your name to customize, ? for help.`, 4500);
 
@@ -229,6 +245,7 @@ net.start();
   voice: { info: () => voice.info(), received: (id: string) => voice.received(id), get micOn() { return voice.micOn; } },
   mute(id: string, on: boolean) { if (on) muted.add(id); else muted.delete(id); },
   chat: { get messages() { return chat.messages.map((x) => ({ name: x.name, text: x.text })); }, get unread() { return chat.unreadCount; } },
+  audioState: () => getAudioContext().state,
   get bumps() { return bumps; },
   horn: { get heard() { return hornsHeard; }, get played() { return hornsPlayed; }, press: () => doHorn() }, settings,
   get raceTarget() { return minimap.marker; },
@@ -238,6 +255,7 @@ net.start();
   players: () => [...remotes.map.values()].map((r) => ({ id: r.id, name: r.avatar.name, age: r.avatar.age, gender: r.avatar.gender, x: r.pose.x, z: r.pose.z, v: r.v })),
   teleport(x: number, z: number, ry?: number) { me.x = x; me.z = z; me.speed = 0; if (ry !== undefined) { me.ry = ry; cam.yaw = ry; } },
 };
+
 
 
 

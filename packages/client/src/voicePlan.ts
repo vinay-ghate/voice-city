@@ -35,6 +35,9 @@ export function parseVoiceSignal(d: unknown): VoiceSignal | null {
 }
 
 
-/** A connection that is not up after this long is dropped and tried again (for example if the other side ignored our offer). */
+/** No answer at all (for example the other side ignored our offer): try again after this long. */
 export const CONNECT_TIMEOUT_MS = 6000;
-export const isStuck = (state: string, ageMs: number): boolean => state !== 'connected' && ageMs > CONNECT_TIMEOUT_MS;
+/** Real networks (mobile, strict NAT) can need a while to find a working path, so negotiating gets much longer. */
+export const ICE_TIMEOUT_MS = 30000;
+export const isStuck = (state: string, ageMs: number): boolean =>
+  state === 'connected' ? false : state === 'connecting' ? ageMs > ICE_TIMEOUT_MS : ageMs > CONNECT_TIMEOUT_MS;

@@ -95,6 +95,12 @@ test('horn: button and H key, other players hear it by distance, rate limited', 
   await a.keyboard.press('3'); await expect(a.locator('#btnHorn')).toContainText('Bell');
   await a.keyboard.press('5');
   await expect.poll(() => a.evaluate(() => (window as any).__vc.players().length), { timeout: 10000 }).toBe(2);
+  // wait until everyone sees everyone where they really are, and the sound system is running (slow machines lag a little)
+  const seen = (p: Page, name: string) => p.evaluate((n) => { const q = (window as any).__vc.players().find((x: any) => x.name === n); return q ? Math.round(q.x) : null; }, name);
+  await expect.poll(() => seen(b, 'Asha'), { timeout: 20000 }).toBe(-20);
+  await expect.poll(() => seen(c, 'Asha'), { timeout: 20000 }).toBe(-20);
+  await expect.poll(() => seen(a, 'Bharat'), { timeout: 20000 }).toBe(-10);
+  for (const p of [a, b, c]) await expect.poll(() => p.evaluate(() => (window as any).__vc.audioState()), { timeout: 20000 }).toBe('running');
   const heard = (p: Page) => p.evaluate(() => ({ heard: (window as any).__vc.horn.heard, played: (window as any).__vc.horn.played }));
   await a.keyboard.press('h');
   await expect.poll(async () => (await heard(b)).heard, { timeout: 15000 }).toBeGreaterThanOrEqual(1);
@@ -130,4 +136,5 @@ test('help explains every button and a switch labels the buttons on screen', asy
   expect(await a.evaluate(() => document.body.classList.contains('hints'))).toBe(true);     // remembered
   await close(a);
 });
+
 
