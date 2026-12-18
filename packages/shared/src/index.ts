@@ -7,3 +7,4 @@ export * from './interpolation';
 export * from './ludo';
 export * from './tag';
 export * from './protocol';
+export * from './boardgames';

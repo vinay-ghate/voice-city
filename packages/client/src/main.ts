@@ -13,6 +13,8 @@ import { renderPeople } from './people';
 import { VoiceManager } from './voice';
 import { DROP_RADIUS } from './voicePlan';
 import { gameChip, myGame, renderGames } from './games';
+import { nextCheckpoint } from './moreGames';
+import * as THREE from 'three';
 
 const { profile, isNew } = loadProfile();
 const hud = new Hud();
@@ -51,7 +53,12 @@ function setAvatar(a: typeof profile.avatar) {
 
 let lastStatus = '', lastIt = '';
 const chip = document.getElementById('gamechip')!;
+const raceMarker = new THREE.Mesh(new THREE.CylinderGeometry(7, 7, 40, 28, 1, true), new THREE.MeshBasicMaterial({ color: '#8aa28f', transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false }));
+raceMarker.visible = false; world.scene.add(raceMarker);
 function gamesChanged() {
+  const cp = nextCheckpoint(myGame(games, selfId), selfId);
+  raceMarker.visible = !!cp; minimap.marker = cp;
+  if (cp) raceMarker.position.set(cp[0], 20, cp[1]);
   const g = myGame(games, selfId);
   const text = gameChip(g);
   chip.hidden = !text; chip.textContent = text ?? '';
@@ -157,10 +164,12 @@ net.start();
   get vehicle() { return profile.vehicle; }, get avatar() { return profile.avatar; },
   voice: { info: () => voice.info(), received: (id: string) => voice.received(id), get micOn() { return voice.micOn; } },
   mute(id: string, on: boolean) { if (on) muted.add(id); else muted.delete(id); },
+  get raceTarget() { return minimap.marker; },
   get id() { return selfId; }, get minimapCount() { return minimap.drawn; }, get online() { return net.status === 'online'; }, get ice() { return ice; }, get games() { return games; },
   players: () => [...remotes.map.values()].map((r) => ({ id: r.id, name: r.avatar.name, age: r.avatar.age, gender: r.avatar.gender, x: r.pose.x, z: r.pose.z, v: r.v })),
   teleport(x: number, z: number) { me.x = x; me.z = z; me.speed = 0; },
 };
+
 
 
 

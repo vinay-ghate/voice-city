@@ -3,20 +3,22 @@ import { VehicleKind, isVehicle } from './vehicles';
 import { CITY } from './world';
 import type { LudoState } from './ludo';
 import type { TagView } from './tag';
+import type { GridState, SnakesState, RaceView } from './boardgames';
 
 export interface PlayerState { x: number; z: number; ry: number; v: VehicleKind; s: number }
 export interface PlayerInfo { id: string; avatar: AvatarConfig; state: PlayerState }
-export type GameKind = 'tag' | 'ludo';
-export const GAME_MAX: Record<GameKind, number> = { tag: 8, ludo: 4 };
-export const GAME_MIN: Record<GameKind, number> = { tag: 2, ludo: 2 };
+export type GameKind = 'tag' | 'ludo' | 'tictactoe' | 'connect4' | 'snakes' | 'race';
+export const GAME_KINDS: GameKind[] = ['tag', 'ludo', 'tictactoe', 'connect4', 'snakes', 'race'];
+export const GAME_MAX: Record<GameKind, number> = { tag: 8, ludo: 4, tictactoe: 2, connect4: 2, snakes: 4, race: 8 };
+export const GAME_MIN: Record<GameKind, number> = { tag: 2, ludo: 2, tictactoe: 2, connect4: 2, snakes: 2, race: 2 };
 
 export interface GameView {
   id: string; kind: GameKind; status: 'lobby' | 'playing' | 'ended'; host: string;
-  players: { id: string; name: string }[]; max: number; tag?: TagView; ludo?: LudoState;
+  players: { id: string; name: string }[]; max: number; tag?: TagView; ludo?: LudoState; grid?: GridState; snakes?: SnakesState; race?: RaceView;
 }
 export type GameAction =
   | { k: 'create'; kind: GameKind } | { k: 'join'; id: string } | { k: 'leave' }
-  | { k: 'start' } | { k: 'roll' } | { k: 'move'; token: number };
+  | { k: 'start' } | { k: 'roll' } | { k: 'move'; token: number } | { k: 'play'; n: number };
 
 export interface IceServer { urls: string | string[]; username?: string; credential?: string }
 
@@ -56,7 +58,8 @@ function sanitizeAction(a: unknown): GameAction | null {
   if (!a || typeof a !== 'object') return null;
   const o = a as Record<string, unknown>;
   switch (o.k) {
-    case 'create': return o.kind === 'tag' || o.kind === 'ludo' ? { k: 'create', kind: o.kind } : null;
+    case 'create': return typeof o.kind === 'string' && (GAME_KINDS as string[]).includes(o.kind) ? { k: 'create', kind: o.kind as GameKind } : null;
+    case 'play': return Number.isInteger(o.n) && (o.n as number) >= 0 && (o.n as number) <= 63 ? { k: 'play', n: o.n as number } : null;
     case 'join': return typeof o.id === 'string' && o.id.length <= 64 ? { k: 'join', id: o.id } : null;
     case 'leave': case 'start': case 'roll': return { k: o.k };
     case 'move': return Number.isInteger(o.token) && (o.token as number) >= 0 && (o.token as number) <= 3 ? { k: 'move', token: o.token as number } : null;
@@ -80,3 +83,4 @@ export function parseClientMsg(raw: string): ClientMsg | null {
     default: return null;
   }
 }
+

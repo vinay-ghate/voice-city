@@ -1,9 +1,12 @@
-import { GAME_MIN, GameAction, GameKind, GameView, legalMoves } from '@vc/shared';
+import { GAME_KINDS, GAME_MIN, GameAction, GameKind, GameView, legalMoves } from '@vc/shared';
+import { renderGrid, renderSnakes, renderRace } from './moreGames';
 import { el } from './ui';
 import { LUDO_COLORS, LUDO_NAMES, dieFace, ludoSvg } from './ludoSvg';
 
+export { LABEL as GAME_LABEL };
+export const nameInGame = (g: GameView, id: string | null) => g.players.find((p) => p.id === id)?.name ?? 'Player';
 export interface GamesCtx { games: GameView[]; selfId: string | null; send: (a: GameAction) => void }
-const LABEL: Record<GameKind, string> = { tag: 'Tag', ludo: 'Ludo' };
+const LABEL: Record<GameKind, string> = { tag: 'Tag', ludo: 'Ludo', tictactoe: 'Tic-Tac-Toe', connect4: 'Connect Four', snakes: 'Snakes & Ladders', race: 'Race' };
 const COLOR_NAME = LUDO_NAMES;
 
 export const myGame = (games: GameView[], id: string | null) => games.find((g) => g.players.some((p) => p.id === id));
@@ -16,7 +19,10 @@ export function renderGames(body: HTMLElement, ctx: GamesCtx): void {
   body.append(el('div', { class: 'muted' }, `${LABEL[g.kind]} \u00b7 ${g.status}`));
   if (g.status === 'lobby') renderLobby(body, g, ctx);
   else if (g.kind === 'tag') renderTag(body, g);
-  else renderLudo(body, g, ctx);
+  else if (g.kind === 'ludo') renderLudo(body, g, ctx);
+  else if (g.grid) renderGrid(body, g, ctx);
+  else if (g.snakes) renderSnakes(body, g, ctx);
+  else if (g.race) renderRace(body, g, ctx);
   const leave = el('button', { type: 'button', id: 'g-leave' }, g.status === 'playing' ? 'Leave game' : 'Leave');
   leave.addEventListener('click', () => ctx.send({ k: 'leave' }));
   body.append(el('div', { class: 'actions' }, leave));
@@ -28,7 +34,7 @@ function renderBrowse(body: HTMLElement, ctx: GamesCtx) {
     b.addEventListener('click', () => ctx.send({ k: 'create', kind }));
     return b;
   };
-  body.append(el('div', { class: 'actions' }, mk('tag', 'New Tag game'), mk('ludo', 'New Ludo game')));
+  body.append(el('p', { class: 'muted' }, 'Start a game, or join an open one below.'), el('div', { class: 'actions' }, ...GAME_KINDS.map((k) => mk(k, LABEL[k]))));
   const open = ctx.games.filter((g) => g.status === 'lobby');
   if (!open.length) { body.append(el('p', { class: 'muted' }, 'No open games. Start one and others can join from this panel.')); return; }
   const list = el('div', { class: 'list' });
@@ -85,9 +91,11 @@ function renderLudo(body: HTMLElement, g: GameView, ctx: GamesCtx) {
 export function gameChip(g: GameView | undefined): string | null {
   if (!g || g.status === 'lobby') return null;
   const n = (id: string | null) => nameIn(g, id);
+  const L = LABEL[g.kind];
+  if (g.grid) return g.grid.winner !== null ? `${L} over. Winner: ${n(g.grid.players[g.grid.winner])}` : g.grid.draw ? `${L} over. Draw` : `${L}: ${n(g.grid.players[g.grid.turn])}'s turn`;
+  if (g.snakes) return g.snakes.winner !== null ? `${L} over. Winner: ${n(g.snakes.players[g.snakes.winner])}` : `${L}: ${n(g.snakes.players[g.snakes.turn])}'s turn`;
+  if (g.race) return g.race.ended ? `Race over. Winner: ${g.race.winner ? n(g.race.winner) : 'nobody'}` : `Race: ${Math.ceil(g.race.timeLeft)} s left`;
   if (g.tag) return g.tag.ended ? `Tag over. Winner: ${n(g.tag.winner)}` : `Tag: ${n(g.tag.it)} is it, ${Math.ceil(g.tag.timeLeft)} s`;
   if (g.ludo) return g.ludo.winner !== null ? `Ludo over. Winner: ${n(g.ludo.players[g.ludo.winner])}` : `Ludo: ${n(g.ludo.players[g.ludo.turn])}'s turn`;
   return null;
 }
-
-
