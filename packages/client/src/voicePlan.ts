@@ -34,3 +34,7 @@ export function parseVoiceSignal(d: unknown): VoiceSignal | null {
   return null;
 }
 
+
+/** A connection that is not up after this long is dropped and tried again (for example if the other side ignored our offer). */
+export const CONNECT_TIMEOUT_MS = 6000;
+export const isStuck = (state: string, ageMs: number): boolean => state !== 'connected' && ageMs > CONNECT_TIMEOUT_MS;

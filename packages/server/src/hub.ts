@@ -1,4 +1,4 @@
-import { IceServer, PlayerInfo, PlayerState, ServerMsg, SnapRow, parseClientMsg, randomSpawn, GameView } from '@vc/shared';
+import { CHAT_HISTORY, ChatMsg, IceServer, PlayerInfo, PlayerState, ServerMsg, SnapRow, parseClientMsg, randomSpawn, GameView } from '@vc/shared';
 import { GameManager } from './games';
 
 export interface Conn {
@@ -8,9 +8,11 @@ export interface Conn {
   dirty: boolean;
   tokens: number;
   lastRefill: number;
+  lastChat: number;
 }
 export interface HubOptions { ice?: IceServer[]; rng?: () => number; now?: () => number; idGen?: () => string; dice?: () => number }
 
+const CHAT_GAP_MS = 600;
 const RATE = 60;   // messages per second
 const BURST = 120;
 
@@ -22,6 +24,8 @@ export class Hub {
   private now: () => number;
   private idGen: () => string;
   private keyAcc = 0;
+  private chat: ChatMsg[] = [];
+  private chatSeq = 0;
   private seq = 0;
 
   constructor(o: HubOptions = {}) {
@@ -40,7 +44,7 @@ export class Hub {
   get playerCount(): number { return [...this.conns.values()].filter((c) => c.player).length; }
 
   connect(send: (msg: ServerMsg) => void): Conn {
-    const c: Conn = { id: this.idGen(), send, dirty: false, tokens: BURST, lastRefill: this.now() };
+    const c: Conn = { id: this.idGen(), send, dirty: false, tokens: BURST, lastRefill: this.now(), lastChat: -1e9 };
     this.conns.set(c.id, c);
     return c;
   }
@@ -67,7 +71,7 @@ export class Hub {
       const sp = randomSpawn(this.rng);
       const state: PlayerState = { x: sp.x, z: sp.z, ry: 0, v: 'walk', s: 0 };
       c.player = { id: c.id, avatar: m.avatar, state };
-      c.send({ t: 'welcome', id: c.id, players: [...this.conns.values()].filter((x) => x.player).map((x) => x.player!), ice: this.ice, games: this.games.list() });
+      c.send({ t: 'welcome', id: c.id, players: [...this.conns.values()].filter((x) => x.player).map((x) => x.player!), ice: this.ice, games: this.games.list(), chat: this.chat });
       this.broadcast({ t: 'joined', player: c.player }, c.id);
       return;
     }
@@ -81,6 +85,16 @@ export class Hub {
         break;
       }
       case 'game': this.games.handle(c.id, c.player.avatar.name, m.a); break;
+      case 'chat': {
+        const t = this.now();
+        if (t - c.lastChat < CHAT_GAP_MS) { c.send({ t: 'error', msg: 'Slow down a little' }); break; }
+        c.lastChat = t;
+        const msg: ChatMsg = { id: ++this.chatSeq, from: c.id, name: c.player.avatar.name, text: m.text, ts: Date.now() };
+        this.chat.push(msg);
+        if (this.chat.length > CHAT_HISTORY) this.chat.shift();
+        this.broadcast({ t: 'chat', msg });
+        break;
+      }
     }
   }
 
@@ -106,4 +120,5 @@ export class Hub {
   }
 }
 const round = (n: number) => Math.round(n * 100) / 100;
+
 

@@ -1,6 +1,6 @@
 import { IceServer, voiceGain } from '@vc/shared';
 import { getAudioContext } from './audioCtx';
-import { CONNECT_RADIUS, DROP_RADIUS, Located, isInitiator, parseVoiceSignal, planPeers, VoiceSignal } from './voicePlan';
+import { CONNECT_RADIUS, DROP_RADIUS, Located, isInitiator, isStuck, parseVoiceSignal, planPeers, VoiceSignal } from './voicePlan';
 
 interface Peer {
   id: string; pc: RTCPeerConnection; sender: RTCRtpSender | null; initiator: boolean;
@@ -154,6 +154,9 @@ export class VoiceManager {
   update(me: { x: number; z: number }, others: Located[], muted: ReadonlySet<string>, now = performance.now()) {
     const selfId = this.o.selfId();
     if (!selfId) return;
+    for (const p of [...this.peers.values()]) {
+      if (isStuck(p.pc.connectionState, now - p.createdAt)) { this.closePeer(p.id); this.cooldown.set(p.id, now + 500); }
+    }
     const plan = planPeers(me, others, new Set(this.peers.keys()));
     for (const id of plan.drop) this.closePeer(id);
     for (const id of plan.connect) {
@@ -187,6 +190,7 @@ export class VoiceManager {
   }
 }
 export { CONNECT_RADIUS, DROP_RADIUS };
+
 
 
 

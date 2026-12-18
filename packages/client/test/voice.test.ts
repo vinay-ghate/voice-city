@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { CONNECT_RADIUS, DROP_RADIUS, isInitiator, parseVoiceSignal, planPeers } from '../src/voicePlan';
+import { CONNECT_RADIUS, CONNECT_TIMEOUT_MS, DROP_RADIUS, isInitiator, isStuck, parseVoiceSignal, planPeers } from '../src/voicePlan';
 import { VOICE_RADIUS } from '@vc/shared';
 
 const me = { x: 0, z: 0 };
@@ -29,3 +29,13 @@ describe('signaling helpers', () => {
     for (const j of [null, 1, 'x', { k: 'offer' }, { k: 'ice' }, { k: 'bye' }]) expect(parseVoiceSignal(j)).toBeNull();
   });
 });
+
+describe('stuck connections', () => {
+  it('a peer that is not connected after the timeout is retried, a connected one is kept', () => {
+    expect(isStuck('new', CONNECT_TIMEOUT_MS + 1)).toBe(true);
+    expect(isStuck('connecting', CONNECT_TIMEOUT_MS + 1)).toBe(true);
+    expect(isStuck('new', 1000)).toBe(false);
+    expect(isStuck('connected', CONNECT_TIMEOUT_MS * 10)).toBe(false);
+  });
+});
+

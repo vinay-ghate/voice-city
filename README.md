@@ -6,10 +6,12 @@ A minimal low-poly 3D town in the browser. Everyone joins the same city, walks a
 - **Vehicles**: walk, skates, cycle, bike, car (keys 1 to 5).
 - **Voice**: press the mic button or `M`. People within about 20 units hear you, quieter with distance. Mute anyone from the People panel.
 - **Minimap**: shows nearby people. Top of the map is where the camera looks.
-- **Games**: Tag and Ludo (2 to 4 players). Open Games, create or join a lobby.
+- **Games**: Tag, Ludo (classic board), Tic-Tac-Toe, Connect Four, Snakes & Ladders and a city Race with checkpoints. Open Games, create or join a lobby.
+- **Chat**: a global chat for everyone in the city (press Enter). Recent messages are shown to people who join later.
+- **Town**: shop signs with Indian names in English (Sharma Sweets, Iyer Cafe), windows and doors on every building, and animals (cows, dogs, cats, peacocks) that wander and call at random times. Everyone sees and hears the same animals.
 - No NPCs. Only real people.
 
-Controls: `WASD` or arrows to move, drag the mouse to turn the camera, wheel to zoom, `Q`/`E` to rotate the camera. On touch screens use the on-screen stick.
+Controls: `WASD` or arrows to move, drag the mouse to turn the camera, wheel to zoom, `Q`/`E` to rotate the camera. On touch screens use the on-screen stick, drag with one finger to turn the camera and pinch to zoom.
 
 ## Run it
 
@@ -44,3 +46,4 @@ More in [docs/TESTING.md](docs/TESTING.md), [docs/ARCHITECTURE.md](docs/ARCHITEC
 ## Agents
 
 The `.kiro/` folder holds the agent team used to build this project: architect, team-lead, developer, tester, devops and docs-writer, plus skills for the PR flow, testing, Docker and docs.
+
