@@ -93,11 +93,21 @@ export function buildAvatar(cfg: AvatarConfig): AvatarRig {
   return { root, legL, legR, armL, armR, scale };
 }
 
-export type Pose = 'stand' | 'sit';
+export type Pose = 'stand' | 'sit' | 'skate';
 export function animateAvatar(r: AvatarRig, pose: Pose, speed: number, time: number): void {
   if (pose === 'sit') {
     r.legL.rotation.x = r.legR.rotation.x = -1.15;
     r.armL.rotation.x = r.armR.rotation.x = -0.85;
+    return;
+  }
+  if (pose === 'skate') {
+    // glide: legs stay together with slightly bent knees, and push out to the side one at a time in long, slow strokes
+    const k = Math.min(1, speed / 3);
+    const stroke = Math.sin(time * 2.6);
+    r.legL.rotation.x = r.legR.rotation.x = -0.12 * k;
+    r.legL.rotation.z = -Math.max(0, stroke) * 0.3 * k;
+    r.legR.rotation.z = Math.max(0, -stroke) * 0.3 * k;
+    r.armL.rotation.x = -stroke * 0.22 * k; r.armR.rotation.x = stroke * 0.22 * k;
     return;
   }
   const amp = Math.min(1, speed / 4) * 0.85;
@@ -133,7 +143,7 @@ export function buildVehicle(kind: VehicleKind): VehicleRig {
         ...[-0.14, 0.16].map((z): Spec => ({ g: CYL, c: WHEEL_COL, p: [x, 0.05, z], s: [0.05, 0.16, 0.05], r: [0, 0, Math.PI / 2] })),
       ];
       add([...board(-0.12), ...board(0.12)]);
-      baseY = 0.12; break;
+      baseY = 0.12; pose = 'skate'; break;
     }
     case 'cycle': {
       add([
@@ -316,4 +326,5 @@ export class PlayerModel {
   }
   dispose() { this.free(); this.holder.clear(); this.hpTex.dispose(); (this.hpBar.material as THREE.SpriteMaterial).dispose(); }
 }
+
 

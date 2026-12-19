@@ -164,3 +164,7 @@ body.touch #safeBadge { top: auto; bottom: calc(170px + env(safe-area-inset-bott
 body.touch #gamechip { top: auto; bottom: calc(206px + env(safe-area-inset-bottom)); }
 body.touch #panel { top: auto; bottom: 8px; left: 8px; right: 8px; width: auto; max-height: 62vh; }
 @media (max-width: 480px) { body.touch #btnMic span { display: none; } body.touch #btnMic .dot { margin-right: 0; } body.touch .hpbar { width: 120px; } }
+/* aim dot: where the next shot lands; rose ring when someone is in the line of fire */
+#aimDot { position: absolute; left: 0; top: 0; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: rgba(247, 243, 234, 0.95); border: 2px solid var(--ink); pointer-events: none; transition: width .1s, height .1s, margin .1s, background .1s; z-index: 4; }
+#aimDot[hidden] { display: none; }
+#aimDot.lock { width: 16px; height: 16px; margin: -8px 0 0 -8px; background: rgba(199, 154, 143, 0.35); border-color: #b5857a; box-shadow: 0 0 0 3px rgba(247, 243, 234, 0.6); }

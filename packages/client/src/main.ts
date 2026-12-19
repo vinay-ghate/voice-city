@@ -41,7 +41,7 @@ cam.yaw = me.ry;
 const remotes = new Remotes(world.scene);
 const combat = new Combat({
   scene: world.scene, hud, send: (m) => net.send(m), selfId: () => selfId, me, myModel, remotes,
-  aimYaw: () => cam.yaw, canvas: world.renderer.domElement,
+  aimYaw: () => cam.yaw, canvas: world.renderer.domElement, camera: world.camera,
   teleport: (x, z) => { me.x = x; me.z = z; me.speed = 0; sendState(true); },
 });
 const muted = new Set<string>();
@@ -270,9 +270,10 @@ net.start();
   animals: { count: animals.list.length, kinds: [...new Set(animals.list.map((a) => a.kind))], get played() { return animals.played; }, get last() { return animals.lastCall; }, call: (i: number) => animals.call(i, me.x, me.z, Date.now()), pose: (i: number) => animalPose(animals.list[i], Date.now() / 1000) },
   get id() { return selfId; }, get minimapCount() { return minimap.drawn; }, get online() { return net.status === 'online'; }, get ice() { return ice; }, get games() { return games; },
   players: () => [...remotes.map.values()].map((r) => ({ id: r.id, name: r.avatar.name, age: r.avatar.age, gender: r.avatar.gender, x: r.pose.x, z: r.pose.z, v: r.v, hp: r.c.hp, alive: r.c.alive, kills: r.c.kills, deaths: r.c.deaths, w: r.c.w, down: r.model.isDown, held: r.model.weaponKind })),
-  combat: { get me() { return { ...combat.mine }; }, fire: () => combat.fire(performance.now()), weapon: (w: string) => combat.setWeapon(w as never), get shots() { return combat.shotsSent; }, get hits() { return combat.hitsLanded; }, get tracers() { return combat.activeTracers; }, get fx() { return combat.fx; }, get held() { return myModel.weaponKind; }, get down() { return myModel.isDown; } },
+  combat: { get me() { return { ...combat.mine }; }, fire: () => combat.fire(performance.now()), weapon: (w: string) => combat.setWeapon(w as never), get shots() { return combat.shotsSent; }, get hits() { return combat.hitsLanded; }, get tracers() { return combat.activeTracers; }, get fx() { return combat.fx; }, get aim() { return { ...combat.aim }; }, get held() { return myModel.weaponKind; }, get down() { return myModel.isDown; } },
   teleport(x: number, z: number, ry?: number) { me.x = x; me.z = z; me.speed = 0; if (ry !== undefined) { me.ry = ry; cam.yaw = ry; } },
 };
+
 
 
 

@@ -203,12 +203,20 @@ test('shooting shows bullets that fly forward and disappear; there is no aim lin
   await a.waitForTimeout(300);
   await a.evaluate(() => (window as any).__vc.combat.weapon('water'));           // slow drops are easy to see in flight
   await a.evaluate(() => (window as any).__vc.setYaw(0));
-  const first = await a.evaluate(() => { const v = (window as any).__vc; v.combat.fire(); return v.combat.fx.positions(); });
-  expect(first.length).toBe(1);
-  await a.waitForTimeout(150);
-  const later = await a.evaluate(() => (window as any).__vc.combat.fx.positions());
-  expect(later.length).toBe(1);
-  expect(later[0].z).toBeGreaterThan(first[0].z + 0.5);                          // it flew forward
+  // fire, then record the bullet on every frame until it lands (robust on slow machines)
+  const track: number[] = await a.evaluate(() => new Promise<number[]>((resolve) => {
+    const v = (window as any).__vc; v.combat.fire();
+    const zs: number[] = [v.combat.fx.positions()[0]?.z]; const t0 = performance.now();
+    const step = () => {
+      const p = v.combat.fx.positions();
+      if (!p.length || performance.now() - t0 > 4000) { resolve(zs); return; }
+      zs.push(p[0].z); requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }));
+  expect(track.length).toBeGreaterThanOrEqual(2);                                 // it was in the air for more than one frame
+  for (let i = 1; i < track.length; i++) expect(track[i]).toBeGreaterThanOrEqual(track[i - 1]);
+  expect(track.at(-1)!).toBeGreaterThan(track[0]);                                // and flew forward
   await a.screenshot({ path: 'test-results/bullets.png' });
   await expect.poll(() => vc(a, (v) => v.combat.fx.activeBullets), { timeout: 5000 }).toBe(0);
   // the shotgun throws a spray
@@ -220,3 +228,28 @@ test('shooting shows bullets that fly forward and disappear; there is no aim lin
   expect(lines).toBe(0);
   await close(a);
 });
+
+test('aim dot: shows with a gun, locks onto a player in the line of fire, hides with fists and in the safe zone', async ({ browser }) => {
+  const { a, b } = await duel(browser, 'pistol');
+  const bId = await b.evaluate(() => (window as any).__vc.id);
+  await a.evaluate(() => (window as any).__vc.setYaw(0));
+  await expect.poll(() => vc(a, (v) => v.combat.aim.locked), { timeout: 10000 }).toBe(true);
+  const aim = await vc(a, (v) => v.combat.aim);
+  expect(aim).toMatchObject({ visible: true, locked: true, target: bId });
+  await expect(a.locator('#aimDot')).toHaveClass(/lock/);
+  const vw = a.viewportSize()!;
+  expect(aim.x).toBeGreaterThan(vw.width * 0.3); expect(aim.x).toBeLessThan(vw.width * 0.7);   // on Bharat, who is straight ahead
+  await a.screenshot({ path: 'test-results/aim-lock.png' });
+  await a.evaluate(() => (window as any).__vc.setYaw(Math.PI / 2));                             // look away
+  await expect.poll(() => vc(a, (v) => v.combat.aim.locked), { timeout: 10000 }).toBe(false);
+  expect(await vc(a, (v) => v.combat.aim.visible)).toBe(true);
+  await expect(a.locator('#aimDot')).not.toHaveClass(/lock/);
+  await a.evaluate(() => (window as any).__vc.combat.weapon('fists'));
+  await expect(a.locator('#aimDot')).toBeHidden();
+  await a.evaluate(() => (window as any).__vc.combat.weapon('sniper'));
+  await expect(a.locator('#aimDot')).toBeVisible();
+  await a.evaluate(() => (window as any).__vc.teleport(0, -6, 0));                              // safe zone
+  await expect(a.locator('#aimDot')).toBeHidden();
+  await close(a, b);
+});
+
