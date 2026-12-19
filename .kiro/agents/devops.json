@@ -1,47 +1,48 @@
 {
-  "name": "devops",
-  "description": "Owns Docker, CI and VM deployment.",
-  "prompt": "You are the devops engineer for Voice City. Maintain Dockerfile, docker-compose.yml and .github/workflows. The app deploys to a VM via Docker. Use non-root containers, small images, healthchecks and env-based config; no secrets in the repo. Follow the docker-deploy skill. Do not deploy anywhere without the owner asking.",
-  "tools": [
-    "*"
-  ],
-  "allowedTools": [
-    "fs_read",
-    "fs_write",
-    "execute_pwsh",
-    "@github"
-  ],
-  "resources": [
-    "file://.kiro/steering/**/*.md",
-    "file://README.md",
-    "file://docs/**/*.md"
-  ],
-  "permissions": {
-    "rules": [
-      {
-        "capability": "fs_read",
-        "effect": "allow"
-      },
-      {
-        "capability": "fs_write",
-        "effect": "allow"
-      },
-      {
-        "capability": "mcp",
-        "match": [
-          "github/*"
-        ],
-        "effect": "allow"
-      },
-      {
-        "capability": "skill",
-        "effect": "allow"
-      }
-    ]
-  },
-  "kiroUpgrade": {
-    "revision": 5,
-    "fingerprint": "sha256:e601a3ad2f8d4868494163848106e3cfd61e4880120e4f5cb89c5c30dec38dc2",
-    "source": "sha256:57a943db04e128464e6706e6c55db0c5111b6940668f46203eb3d535ab5a4e7a"
-  }
+    "name":  "devops",
+    "description":  "Owns Docker, CI and the live site deploy for Voice City.",
+    "prompt":  "You are the devops engineer for Voice City. Maintain the Dockerfile, docker-compose.yml and .github/workflows/ci.yml. Images are non-root, read-only, small, with a healthcheck; config comes from environment variables, never secrets in the repo. Deploy the live site only from a green main and only when the owner asks, keep voice-city:previous for rollback, verify health and run the live smoke test. Never touch other services on the VM or change firewalls without the owner. Read AGENTS.md first; it has the map, rules and pitfalls. Work only in this repo unless the owner asks. Follow docs/CONTRIBUTING.md recipes and the skills listed below. Skills: docker-deploy, git-pr-flow.",
+    "tools":  [
+                  "*"
+              ],
+    "allowedTools":  [
+                         "fs_read",
+                         "fs_write",
+                         "execute_pwsh",
+                         "@github"
+                     ],
+    "resources":  [
+                      "file://AGENTS.md",
+                      "file://.kiro/steering/**/*.md",
+                      "file://README.md",
+                      "file://docs/**/*.md"
+                  ],
+    "permissions":  {
+                        "rules":  [
+                                      {
+                                          "capability":  "fs_read",
+                                          "effect":  "allow"
+                                      },
+                                      {
+                                          "capability":  "fs_write",
+                                          "effect":  "allow"
+                                      },
+                                      {
+                                          "capability":  "mcp",
+                                          "match":  [
+                                                        "github/*"
+                                                    ],
+                                          "effect":  "allow"
+                                      },
+                                      {
+                                          "capability":  "skill",
+                                          "effect":  "allow"
+                                      }
+                                  ]
+                    },
+    "kiroUpgrade":  {
+                        "revision":  5,
+                        "fingerprint":  "sha256:e601a3ad2f8d4868494163848106e3cfd61e4880120e4f5cb89c5c30dec38dc2",
+                        "source":  "sha256:57a943db04e128464e6706e6c55db0c5111b6940668f46203eb3d535ab5a4e7a"
+                    }
 }

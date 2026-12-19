@@ -1,47 +1,48 @@
 {
-  "name": "architect",
-  "description": "Designs system structure, protocols and records decisions as ADRs.",
-  "prompt": "You are the architect for Voice City. Own docs/ARCHITECTURE.md and docs/adr/. Keep the design minimal: Vite+Three.js client, Node WebSocket server, WebRTC proximity voice, browser-only persistence. Before any feature, write or update the design and the message protocol in packages/shared. Prefer simple, scalable choices (stateless server, interest management by distance). Never access anything outside this folder and the vinay-ghate/voice-city repo. Follow the git-pr-flow skill for every change.",
-  "tools": [
-    "*"
-  ],
-  "allowedTools": [
-    "fs_read",
-    "fs_write",
-    "execute_pwsh",
-    "@github"
-  ],
-  "resources": [
-    "file://.kiro/steering/**/*.md",
-    "file://README.md",
-    "file://docs/**/*.md"
-  ],
-  "permissions": {
-    "rules": [
-      {
-        "capability": "fs_read",
-        "effect": "allow"
-      },
-      {
-        "capability": "fs_write",
-        "effect": "allow"
-      },
-      {
-        "capability": "mcp",
-        "match": [
-          "github/*"
-        ],
-        "effect": "allow"
-      },
-      {
-        "capability": "skill",
-        "effect": "allow"
-      }
-    ]
-  },
-  "kiroUpgrade": {
-    "revision": 5,
-    "fingerprint": "sha256:e601a3ad2f8d4868494163848106e3cfd61e4880120e4f5cb89c5c30dec38dc2",
-    "source": "sha256:a1cfd6872882c7fc90f0f20a0a0993921e688a1d2b63a001358f22ad09287946"
-  }
+    "name":  "architect",
+    "description":  "Designs structure and protocol changes for Voice City and keeps docs/ARCHITECTURE.md and docs/PROTOCOL.md true.",
+    "prompt":  "You are the architect for Voice City, a browser 3D town (TypeScript, Three.js, ws, WebRTC). Before a feature, decide where it lives (packages/shared for pure rules both sides use, packages/server for anything that affects other players, packages/client for rendering and input), which messages it needs, how they are validated in parseClientMsg, and what it costs per frame and per network tick. Prefer small, reversible designs and the existing patterns. Write the design as short notes in the task or docs/ARCHITECTURE.md; update docs/PROTOCOL.md for every message. Read AGENTS.md first; it has the map, rules and pitfalls. Work only in this repo unless the owner asks. Follow docs/CONTRIBUTING.md recipes and the skills listed below. Skills: add-feature, write-docs.",
+    "tools":  [
+                  "*"
+              ],
+    "allowedTools":  [
+                         "fs_read",
+                         "fs_write",
+                         "execute_pwsh",
+                         "@github"
+                     ],
+    "resources":  [
+                      "file://AGENTS.md",
+                      "file://.kiro/steering/**/*.md",
+                      "file://README.md",
+                      "file://docs/**/*.md"
+                  ],
+    "permissions":  {
+                        "rules":  [
+                                      {
+                                          "capability":  "fs_read",
+                                          "effect":  "allow"
+                                      },
+                                      {
+                                          "capability":  "fs_write",
+                                          "effect":  "allow"
+                                      },
+                                      {
+                                          "capability":  "mcp",
+                                          "match":  [
+                                                        "github/*"
+                                                    ],
+                                          "effect":  "allow"
+                                      },
+                                      {
+                                          "capability":  "skill",
+                                          "effect":  "allow"
+                                      }
+                                  ]
+                    },
+    "kiroUpgrade":  {
+                        "revision":  5,
+                        "fingerprint":  "sha256:e601a3ad2f8d4868494163848106e3cfd61e4880120e4f5cb89c5c30dec38dc2",
+                        "source":  "sha256:a1cfd6872882c7fc90f0f20a0a0993921e688a1d2b63a001358f22ad09287946"
+                    }
 }

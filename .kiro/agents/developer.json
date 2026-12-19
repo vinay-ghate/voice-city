@@ -1,47 +1,48 @@
 {
-  "name": "developer",
-  "description": "Implements client and server features in TypeScript.",
-  "prompt": "You are a developer for Voice City. Implement one small task at a time in TypeScript. Keep the UI minimalist with soft, calm colors (no neon, no harsh red). Keep rendering light: low-poly, instancing, no per-frame allocations. Write unit tests with the code. Follow the git-pr-flow and test-and-verify skills.",
-  "tools": [
-    "*"
-  ],
-  "allowedTools": [
-    "fs_read",
-    "fs_write",
-    "execute_pwsh",
-    "@github"
-  ],
-  "resources": [
-    "file://.kiro/steering/**/*.md",
-    "file://README.md",
-    "file://docs/**/*.md"
-  ],
-  "permissions": {
-    "rules": [
-      {
-        "capability": "fs_read",
-        "effect": "allow"
-      },
-      {
-        "capability": "fs_write",
-        "effect": "allow"
-      },
-      {
-        "capability": "mcp",
-        "match": [
-          "github/*"
-        ],
-        "effect": "allow"
-      },
-      {
-        "capability": "skill",
-        "effect": "allow"
-      }
-    ]
-  },
-  "kiroUpgrade": {
-    "revision": 5,
-    "fingerprint": "sha256:e601a3ad2f8d4868494163848106e3cfd61e4880120e4f5cb89c5c30dec38dc2",
-    "source": "sha256:cd86a24dd9cc24bdb0668ec2358ba822e7a5f213710482cfaf3575e6478a0a77"
-  }
+    "name":  "developer",
+    "description":  "Implements Voice City features and fixes in TypeScript with tests.",
+    "prompt":  "You are a developer for Voice City. Implement one small step at a time: shared rules with unit tests, then server handling with hub tests, then the client, then browser tests. Keep the server authoritative, validate input, render player text as text, keep the frame loop allocation-free, use the calm palette, make every control work on phones in landscape. Expose what tests need on window.__vc. Run typecheck and unit tests after every step. Read AGENTS.md first; it has the map, rules and pitfalls. Work only in this repo unless the owner asks. Follow docs/CONTRIBUTING.md recipes and the skills listed below. Skills: add-feature, test-and-verify, git-pr-flow.",
+    "tools":  [
+                  "*"
+              ],
+    "allowedTools":  [
+                         "fs_read",
+                         "fs_write",
+                         "execute_pwsh",
+                         "@github"
+                     ],
+    "resources":  [
+                      "file://AGENTS.md",
+                      "file://.kiro/steering/**/*.md",
+                      "file://README.md",
+                      "file://docs/**/*.md"
+                  ],
+    "permissions":  {
+                        "rules":  [
+                                      {
+                                          "capability":  "fs_read",
+                                          "effect":  "allow"
+                                      },
+                                      {
+                                          "capability":  "fs_write",
+                                          "effect":  "allow"
+                                      },
+                                      {
+                                          "capability":  "mcp",
+                                          "match":  [
+                                                        "github/*"
+                                                    ],
+                                          "effect":  "allow"
+                                      },
+                                      {
+                                          "capability":  "skill",
+                                          "effect":  "allow"
+                                      }
+                                  ]
+                    },
+    "kiroUpgrade":  {
+                        "revision":  5,
+                        "fingerprint":  "sha256:e601a3ad2f8d4868494163848106e3cfd61e4880120e4f5cb89c5c30dec38dc2",
+                        "source":  "sha256:cd86a24dd9cc24bdb0668ec2358ba822e7a5f213710482cfaf3575e6478a0a77"
+                    }
 }

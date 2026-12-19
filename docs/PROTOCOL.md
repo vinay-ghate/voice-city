@@ -1,27 +1,55 @@
 # Protocol
 
-JSON over WebSocket at `/ws`. Types are in `packages/shared/src/protocol.ts`.
+JSON messages over one WebSocket at `ws(s)://<page path>/ws` (relative to the page, so `/voice-city/ws` in
+production). Types live in `packages/shared/src/protocol.ts`. Every client message goes through `parseClientMsg`;
+anything invalid is dropped. Limits: 8 KB per message (`parseClientMsg`; the socket itself refuses frames over 16 KB), about 60 messages per second per connection (token bucket in
+`hub.ts`).
 
-Client to server: `join {avatar}`, `avatar {avatar}`, `state {state}`, `signal {to,data}`, `game {a}`, `chat {text}`, `horn`.
-Server to client: `welcome` (includes recent chat), `joined`, `left`, `snap`, `avatar`, `signal`, `games`, `game`, `chat {msg}`, `horn {id, v}`, `error`.
+## Client to server
 
-`snap.p` rows: `[id, x, z, ry, vehicle, speed]`. Limits: message size 8 KB, about 60 messages per second per connection. Invalid messages are dropped.
+| `t` | Fields | Meaning | Server checks |
+|---|---|---|---|
+| `join` | `avatar` | Enter the city. Sent on every (re)connect. | Avatar sanitised; name made unique (`Name 2`, `Name 3`). |
+| `avatar` | `avatar` | Avatar changed. | Sanitised, broadcast. |
+| `state` | `state {x, z, ry, v, s}` | My position, heading, vehicle, speed. | Numbers clamped to the city; ignored while knocked out. |
+| `signal` | `to, data` | WebRTC voice signalling for one player. | Relayed only to a joined player; size-limited. |
+| `game` | `a` (see below) | Game action. | Validated per action; turn order enforced. |
+| `chat` | `text` | Global chat line. | Cleaned (control characters, whitespace), 200 chars, one per 600 ms. |
+| `horn` | | Honk. | At most one per 400 ms. |
+| `weapon` | `w` | Equip a weapon. | Must be a known weapon. |
+| `shoot` | `yaw` | Fire toward a heading. | Alive, outside the safe zone, weapon fire rate (15% tolerance); hit decided by `resolveShot`. |
 
+Game actions (`game.a.k`): `create {kind}`, `join {id}`, `leave`, `start`, `roll` (Ludo, Snakes & Ladders),
+`move {token}` (Ludo), `play {n}` (Tic-Tac-Toe cell, Connect Four column). Kinds: `tag`, `ludo`, `tictactoe`,
+`connect4`, `snakes`, `race`.
 
-## Chat
+## Server to client
 
-Text is cleaned on the server (control characters removed, whitespace collapsed, 200 characters max). One message per 600 ms per player; faster ones get an `error` reply. The last 50 messages are kept in memory and sent in `welcome`. Clients render chat as plain text only.
+| `t` | Fields | When |
+|---|---|---|
+| `welcome` | `id, players, ice, games, chat` | After `join`: your id, everyone present (with avatar, state and combat info `c`), STUN/TURN servers, open games, recent chat. |
+| `joined` | `player` | Someone joined. |
+| `left` | `id` | Someone left. |
+| `snap` | `p: [id, x, z, ry, vehicle, speed][]` | 15 Hz: players that moved; everyone every 2 s. |
+| `avatar` | `id, avatar` | Someone changed their avatar. |
+| `signal` | `from, data` | Voice signalling for you. |
+| `games` | `list` | The list of games changed. |
+| `game` | `game` | A game you are in changed. |
+| `chat` | `msg {id, from, name, text, ts}` | A chat line. |
+| `horn` | `id, v` | Someone honked; `v` is their vehicle (horn, bell or whistle). |
+| `weapon` | `id, w` | Someone changed weapon. |
+| `shot` | `id, w, x, z, yaw, d, hit` | Someone fired: from `(x, z)` toward `yaw`, the bullet travels `d`, `hit` is the player hit or `null`. |
+| `hp` | `id, hp, by?, dmg?` | Health changed. `by` and `dmg` are set for damage, absent for regeneration and respawn. |
+| `kill` | `killer, victim, w, streak` | A knock-out. `streak` is the killer's knock-outs in a row. |
+| `respawn` | `id, x, z` | A knocked-out player is back at a random point. |
+| `gone` | `id` | Reserved. |
+| `error` | `msg` | Something you asked for was refused (shown as a toast). |
 
-## Games
+`PlayerInfo.c` (combat) is `{ hp, kills, deaths, streak, w, alive }`. Kills and deaths live on the connection, so
+they reset when the page closes or the server restarts.
 
-`game` actions: `create {kind}`, `join {id}`, `leave`, `start`, `roll` (Ludo, Snakes & Ladders), `move {token}` (Ludo), `play {n}` (Tic-Tac-Toe cell, Connect Four column). Kinds: `tag`, `ludo`, `tictactoe`, `connect4`, `snakes`, `race`. All rules run on the server.
+## Timing rules (combat)
 
-
-
-
-## Combat
-
-Client: `weapon {w}`, `shoot {yaw}`. Server: `weapon {id, w}`, `shot {id, w, x, z, yaw, d, hit}`, `hp {id, hp, by?, dmg?}`, `kill {killer, victim, w, streak}`, `respawn {id, x, z}`. `PlayerInfo.c` carries `hp, kills, deaths, streak, w, alive`.
-
-The server decides every hit: it checks that the shooter is alive and outside the safe zone, the weapon's fire rate (15% tolerance), range, aim cone and walls (`resolveShot` in `packages/shared/src/combat.ts`). Spawn-protected players and players in the safe zone cannot be hit. Knocked-out players' movement is ignored until they respawn. Kills and deaths live on the connection, so they reset when the page closes or the server restarts.
-
+Health 100. Knocked out at 0, respawn after 3 s at a random road point, 2.5 s of spawn protection. Health comes back
+at 8 per second after 6 s without being hit. Nobody can shoot or be hurt within 13 units of the fountain. All numbers
+are in `packages/shared/src/combat.ts`.

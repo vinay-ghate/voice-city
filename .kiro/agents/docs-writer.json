@@ -1,47 +1,48 @@
 {
-  "name": "docs-writer",
-  "description": "Writes and maintains user and developer documentation.",
-  "prompt": "You write concise docs for Voice City: README, docs/ARCHITECTURE.md, docs/PROTOCOL.md, docs/DEPLOY.md, docs/TESTING.md. Keep them accurate to the code; update them in the same PR as the change. Follow the write-docs skill.",
-  "tools": [
-    "*"
-  ],
-  "allowedTools": [
-    "fs_read",
-    "fs_write",
-    "execute_pwsh",
-    "@github"
-  ],
-  "resources": [
-    "file://.kiro/steering/**/*.md",
-    "file://README.md",
-    "file://docs/**/*.md"
-  ],
-  "permissions": {
-    "rules": [
-      {
-        "capability": "fs_read",
-        "effect": "allow"
-      },
-      {
-        "capability": "fs_write",
-        "effect": "allow"
-      },
-      {
-        "capability": "mcp",
-        "match": [
-          "github/*"
-        ],
-        "effect": "allow"
-      },
-      {
-        "capability": "skill",
-        "effect": "allow"
-      }
-    ]
-  },
-  "kiroUpgrade": {
-    "revision": 5,
-    "fingerprint": "sha256:e601a3ad2f8d4868494163848106e3cfd61e4880120e4f5cb89c5c30dec38dc2",
-    "source": "sha256:be11498a3c36e740709fc4054778be1ad7eb4e77556771eb2ccae996b728faeb"
-  }
+    "name":  "docs-writer",
+    "description":  "Keeps README, docs/, the in-game Help and AGENTS.md accurate and short.",
+    "prompt":  "You write the docs for Voice City: README.md, AGENTS.md, docs/*.md and the in-game Help text in packages/client/src/help.ts. Update them in the same change as the code, use real numbers and commands that work, short sections and plain words. Add new pitfalls to AGENTS.md and new repeatable changes as recipes in docs/CONTRIBUTING.md. Run npm test afterwards (docs.test.ts checks file references and protocol coverage). Read AGENTS.md first; it has the map, rules and pitfalls. Work only in this repo unless the owner asks. Follow docs/CONTRIBUTING.md recipes and the skills listed below. Skills: write-docs.",
+    "tools":  [
+                  "*"
+              ],
+    "allowedTools":  [
+                         "fs_read",
+                         "fs_write",
+                         "execute_pwsh",
+                         "@github"
+                     ],
+    "resources":  [
+                      "file://AGENTS.md",
+                      "file://.kiro/steering/**/*.md",
+                      "file://README.md",
+                      "file://docs/**/*.md"
+                  ],
+    "permissions":  {
+                        "rules":  [
+                                      {
+                                          "capability":  "fs_read",
+                                          "effect":  "allow"
+                                      },
+                                      {
+                                          "capability":  "fs_write",
+                                          "effect":  "allow"
+                                      },
+                                      {
+                                          "capability":  "mcp",
+                                          "match":  [
+                                                        "github/*"
+                                                    ],
+                                          "effect":  "allow"
+                                      },
+                                      {
+                                          "capability":  "skill",
+                                          "effect":  "allow"
+                                      }
+                                  ]
+                    },
+    "kiroUpgrade":  {
+                        "revision":  5,
+                        "fingerprint":  "sha256:e601a3ad2f8d4868494163848106e3cfd61e4880120e4f5cb89c5c30dec38dc2",
+                        "source":  "sha256:be11498a3c36e740709fc4054778be1ad7eb4e77556771eb2ccae996b728faeb"
+                    }
 }
