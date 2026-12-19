@@ -17,7 +17,14 @@
       <button id="btnMic" aria-pressed="false"><i class="dot"></i><span>Mic off</span></button>
       <button id="btnHelp" aria-label="Help and settings" title="Help">?</button>
     </div>
-    <div class="corner bl"><button id="btnGames">Games</button></div>
+    <div class="corner bl"><button id="btnWeapon">Fists</button><button id="btnScores">Scores</button><button id="btnGames">Games</button></div>
+    <div id="combatHud" aria-label="Health"><div class="hpbar"><i id="hpFill"></i><span id="hpText">100</span></div><small id="kd">0 kills · 0 knock-outs</small></div>
+    <div id="killfeed" aria-live="polite"></div>
+    <div id="safeBadge" class="status" hidden>Safe zone: no fighting here</div>
+    <button id="btnFire" aria-label="Fire">Fire</button>
+    <div id="hitmark" aria-hidden="true"></div>
+    <div id="hurt" aria-hidden="true"></div>
+    <div id="koOverlay" hidden><b id="koTitle"></b><span id="koText"></span></div>
     <div id="vehicles" class="bar" role="group" aria-label="Vehicle"></div>
     <canvas id="minimap" width="320" height="320" aria-label="Minimap"></canvas>
     <div id="joystick" hidden><div class="knob"></div></div>

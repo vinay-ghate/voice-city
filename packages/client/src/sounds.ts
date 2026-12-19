@@ -88,3 +88,47 @@ export function playHorn(kind: 'walk' | 'skates' | 'cycle' | 'bike' | 'car', vol
   }
   return true;
 }
+
+/** Gunshot per weapon. volume is 0..1. */
+export function playShot(w: 'fists' | 'pistol' | 'smg' | 'shotgun' | 'sniper' | 'water', volume: number): boolean {
+  const ctx = getAudioContext();
+  if (ctx.state !== 'running' || volume <= 0.02) return false;
+  const t = ctx.currentTime + 0.005, v = Math.min(1, volume);
+  switch (w) {
+    case 'fists': noise(ctx, t, 0.07, 0.5 * v, 300); tone(ctx, { type: 'sine', f0: 120, f1: 60, t0: t, dur: 0.08, vol: 0.5 * v, band: [180, 0.6] }); break;
+    case 'pistol': noise(ctx, t, 0.12, 0.7 * v, 1500); tone(ctx, { type: 'square', f0: 220, f1: 80, t0: t, dur: 0.09, vol: 0.35 * v, band: [600, 0.8] }); break;
+    case 'smg': noise(ctx, t, 0.06, 0.5 * v, 1900); tone(ctx, { type: 'square', f0: 260, f1: 120, t0: t, dur: 0.05, vol: 0.25 * v, band: [700, 0.8] }); break;
+    case 'shotgun': noise(ctx, t, 0.3, 0.9 * v, 700); tone(ctx, { type: 'sawtooth', f0: 110, f1: 40, t0: t, dur: 0.25, vol: 0.5 * v, band: [300, 0.6] }); break;
+    case 'sniper': noise(ctx, t, 0.22, 0.8 * v, 2600); tone(ctx, { type: 'sawtooth', f0: 900, f1: 120, t0: t, dur: 0.3, vol: 0.3 * v, band: [1200, 0.9] }); break;
+    case 'water': noise(ctx, t, 0.09, 0.35 * v, 3200); tone(ctx, { type: 'sine', f0: 600, f1: 900, t0: t, dur: 0.07, vol: 0.2 * v, band: [900, 2] }); break;
+  }
+  return true;
+}
+
+/** Small click when your shot lands. */
+export function playHitMarker(): boolean {
+  const ctx = getAudioContext(); if (ctx.state !== 'running') return false;
+  tone(ctx, { type: 'triangle', f0: 1800, f1: 1500, t0: ctx.currentTime + 0.005, dur: 0.06, vol: 0.35, band: [1700, 3] });
+  return true;
+}
+/** Thud when you get hit. */
+export function playHurt(): boolean {
+  const ctx = getAudioContext(); if (ctx.state !== 'running') return false;
+  const t = ctx.currentTime + 0.005;
+  tone(ctx, { type: 'sine', f0: 180, f1: 70, t0: t, dur: 0.18, vol: 0.6, band: [220, 0.6] }); noise(ctx, t, 0.1, 0.3, 400);
+  return true;
+}
+/** Falling tones when you are knocked out. */
+export function playKnockout(): boolean {
+  const ctx = getAudioContext(); if (ctx.state !== 'running') return false;
+  const t = ctx.currentTime + 0.01;
+  for (const [i, f] of [523, 392, 262].entries()) tone(ctx, { type: 'triangle', f0: f, f1: f * 0.97, t0: t + i * 0.16, dur: 0.22, vol: 0.4, band: [f * 2, 1] });
+  return true;
+}
+/** Rising chime when you knock someone out. */
+export function playKill(): boolean {
+  const ctx = getAudioContext(); if (ctx.state !== 'running') return false;
+  const t = ctx.currentTime + 0.01;
+  for (const [i, f] of [523, 659, 784].entries()) tone(ctx, { type: 'triangle', f0: f, f1: f, t0: t + i * 0.09, dur: 0.2, vol: 0.35, band: [f * 2, 1] });
+  return true;
+}

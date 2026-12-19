@@ -4,11 +4,11 @@ import { el } from './ui';
 const KEYS: [string, string][] = [
   ['W / Up', 'Move forward (where your character faces)'], ['S / Down', 'Move backward'], ['A D / Left Right', 'Turn left or right'],
   ['Drag / Q E', 'Look around (the view swings back behind you after a moment)'], ['Wheel / pinch', 'Zoom'],
-  ['1 to 5', 'Walk, skates, cycle, bike, car'], ['H', 'Horn, bell or whistle'], ['M', 'Microphone on or off'], ['Enter', 'Open chat'], ['Esc', 'Close a panel'],
+  ['1 to 5', 'Walk, skates, cycle, bike, car'], ['F / tap the scene', 'Fire (hold F for the SMG and water blaster)'], ['G', 'Next weapon'], ['Tab', 'Scoreboard'], ['H', 'Horn, bell or whistle'], ['M', 'Microphone on or off'], ['Enter', 'Open chat'], ['Esc', 'Close a panel'],
 ];
 const BUTTONS: [string, string][] = [
   ['Your name (top left)', 'Change name, age, gender, hair and clothes'], ['Chat', 'Global chat for everyone in the city'], ['People', 'Who is near you, with a mute button for each'],
-  ['Mic', 'Turn your microphone on or off. People close to you hear you, quieter with distance'], ['?', 'This help'], ['Games', 'Tag, Ludo, Tic-Tac-Toe, Connect Four, Snakes & Ladders, Race'],
+  ['Mic', 'Turn your microphone on or off. People close to you hear you, quieter with distance'], ['?', 'This help'], ['Games', 'Tag, Ludo, Tic-Tac-Toe, Connect Four, Snakes & Ladders, Race'], ['Weapon (bottom left)', 'Pick fists, pistol, SMG, shotgun, sniper or water blaster. Each has its own damage, speed and range'], ['Scores', 'Kills and knock-outs for this visit'], ['Fire', 'Shoot where the camera looks'], ['Health bar (top left)', 'At 0 you are knocked out and come back somewhere else after 3 s. Health slowly returns if you are not hit for 6 s. The ring around the fountain is a safe zone'],
   ['Walk, Skates, Cycle, Bike, Car', 'Pick your vehicle'], ['Horn', 'Honk, ring or whistle. Nearby players hear it'], ['Round map', 'Shows people near you. Dashed circle = how far your voice carries'],
 ];
 
@@ -63,4 +63,5 @@ export function renderHelp(body: HTMLElement, settings: Settings, onChange: (s: 
   section('Controls', KEYS);
   section('What the buttons do', BUTTONS);
 }
+
 

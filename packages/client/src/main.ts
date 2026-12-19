@@ -21,6 +21,7 @@ import { playBump, playHorn } from './sounds';
 import { loadSettings, saveSettings, Settings } from './settings';
 import { renderHelp } from './help';
 import { getAudioContext } from './audioCtx';
+import { Combat } from './combat';
 import * as THREE from 'three';
 
 const { profile, isNew } = loadProfile();
@@ -38,6 +39,11 @@ world.scene.add(myModel.root);
 cam.yaw = me.ry;
 
 const remotes = new Remotes(world.scene);
+const combat = new Combat({
+  scene: world.scene, hud, send: (m) => net.send(m), selfId: () => selfId, me, myModel, remotes,
+  aimYaw: () => cam.yaw, canvas: world.renderer.domElement,
+  teleport: (x, z) => { me.x = x; me.z = z; me.speed = 0; sendState(true); },
+});
 const muted = new Set<string>();
 let selfId: string | null = null;
 const chat = new Chat(hud, () => selfId, muted, (text) => net.send({ t: 'chat', text }));
@@ -113,6 +119,7 @@ hud.on('btnGames', () => (hud.panelId === 'games' ? hud.closePanel() : gamesPane
 
 function onMsg(m: ServerMsg) {
   const now = performance.now();
+  if (combat.handle(m, now)) return;
   switch (m.t) {
     case 'welcome':
       selfId = m.id; ice = m.ice; games = m.games; chat.reset(m.chat);
@@ -120,6 +127,7 @@ function onMsg(m: ServerMsg) {
       for (const p of m.players) {
         if (p.id === m.id) {
           me.x = p.state.x; me.z = p.state.z; me.speed = 0;
+          combat.reset(p.c);
           if (p.avatar.name !== profile.avatar.name) { setAvatar({ ...profile.avatar, name: p.avatar.name }); hud.toast(`That name was taken, so you are ${p.avatar.name}`, 4000); }
         }
         else remotes.add(p, now);
@@ -202,7 +210,9 @@ const vec = { dx: 0, dz: 0 };
 const axes = { fwd: 0, turn: 0 };
 function frame(now: number) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  if (settings.controls === 'character') {
+  if (!combat.alive) {
+    me.speed = 0;                     // knocked out: lie still until the respawn
+  } else if (settings.controls === 'character') {
     // W goes where the character faces, A and D turn it, and the camera swings back behind it
     Object.assign(me, stepDrive(me, input.axes(axes), VEHICLES[profile.vehicle], dt));
     cam.follow(me.ry, dt, now);
@@ -212,7 +222,7 @@ function frame(now: number) {
   }
   if (remotes.map.size) {
     let n = 0;
-    for (const r of remotes.map.values()) { const b = (bodies[n] ??= { x: 0, z: 0, radius: 0 }); b.x = r.pose.x; b.z = r.pose.z; b.radius = VEH[r.v].radius; n++; }
+    for (const r of remotes.map.values()) { if (!r.c.alive) continue; const b = (bodies[n] ??= { x: 0, z: 0, radius: 0 }); b.x = r.pose.x; b.z = r.pose.z; b.radius = VEH[r.v].radius; n++; }
     bodies.length = n;
     const c = collideWithPlayers(me, VEHICLES[profile.vehicle].radius, bodies);
     if (c.hit) {
@@ -226,7 +236,8 @@ function frame(now: number) {
   remotes.update(now, dt);
   animals.update(Date.now(), me.x, me.z);
   if (now - signAt > 400) { signAt = now; town.update(me.x, me.z); }
-  sendState();
+  combat.update(now);
+  if (combat.alive) sendState();
   cam.update(world.camera, me.x, me.z, dt);
   town.camera(world.camera.position.x, world.camera.position.y, world.camera.position.z);
   world.render();
@@ -252,9 +263,11 @@ net.start();
   town: { windows: town.windows, doors: town.doors, signs: () => town.visibleSigns(), get inside() { return town.inside; }, get hiddenWindows() { return town.hiddenWindows; } },
   animals: { count: animals.list.length, kinds: [...new Set(animals.list.map((a) => a.kind))], get played() { return animals.played; }, get last() { return animals.lastCall; }, call: (i: number) => animals.call(i, me.x, me.z, Date.now()), pose: (i: number) => animalPose(animals.list[i], Date.now() / 1000) },
   get id() { return selfId; }, get minimapCount() { return minimap.drawn; }, get online() { return net.status === 'online'; }, get ice() { return ice; }, get games() { return games; },
-  players: () => [...remotes.map.values()].map((r) => ({ id: r.id, name: r.avatar.name, age: r.avatar.age, gender: r.avatar.gender, x: r.pose.x, z: r.pose.z, v: r.v })),
+  players: () => [...remotes.map.values()].map((r) => ({ id: r.id, name: r.avatar.name, age: r.avatar.age, gender: r.avatar.gender, x: r.pose.x, z: r.pose.z, v: r.v, hp: r.c.hp, alive: r.c.alive, kills: r.c.kills, deaths: r.c.deaths, w: r.c.w, down: r.model.isDown, held: r.model.weaponKind })),
+  combat: { get me() { return { ...combat.mine }; }, fire: () => combat.fire(performance.now()), weapon: (w: string) => combat.setWeapon(w as never), get shots() { return combat.shotsSent; }, get hits() { return combat.hitsLanded; }, get tracers() { return combat.activeTracers; }, get held() { return myModel.weaponKind; }, get down() { return myModel.isDown; } },
   teleport(x: number, z: number, ry?: number) { me.x = x; me.z = z; me.speed = 0; if (ry !== undefined) { me.ry = ry; cam.yaw = ry; } },
 };
+
 
 
 
