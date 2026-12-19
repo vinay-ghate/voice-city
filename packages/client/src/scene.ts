@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { wrapPi, BLOCK_CENTERS, CITY, FOUNTAIN, ROAD_CENTERS, generateBuildings, generateTrees } from '@vc/shared';
+import { SAFE_ZONE, wrapPi, BLOCK_CENTERS, CITY, FOUNTAIN, ROAD_CENTERS, generateBuildings, generateTrees } from '@vc/shared';
 
 export const COLORS = {
   sky: '#dde5e6', ground: '#a9c19e', road: '#d2cdc2', pad: '#e6dfcf', plaza: '#f0eadb',
@@ -85,6 +85,24 @@ export function createWorld(canvas: HTMLCanvasElement): World {
   const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.45, 2.2, 6), flat('#cfc8b8')); pillar.position.y = 1.7;
   scene.add(basin, water, pillar);
 
+  // fence around the edge of the city (you cannot leave the map; now you can see where it ends)
+  const edge = CITY.half - 0.4, gap = 4, perSide = Math.floor((edge * 2) / gap) + 1;
+  const posts = new THREE.InstancedMesh(new THREE.BoxGeometry(0.25, 1.4, 0.25).translate(0, 0.7, 0), flat('#a8957c'), perSide * 4);
+  let pi = 0;
+  for (let k = 0; k < perSide; k++) {
+    const a = -edge + k * gap;
+    for (const [x, z] of [[a, -edge], [a, edge], [-edge, a], [edge, a]] as [number, number][]) { m.compose(new THREE.Vector3(x, 0, z), new THREE.Quaternion(), new THREE.Vector3(1, 1, 1)); posts.setMatrixAt(pi++, m); }
+  }
+  scene.add(posts);
+  const railMat = flat('#c2ad8f');
+  for (const y of [0.55, 1.1]) for (const [x, z, w, d] of [[0, -edge, edge * 2, 0.12], [0, edge, edge * 2, 0.12], [-edge, 0, 0.12, edge * 2], [edge, 0, 0.12, edge * 2]]) {
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(w, 0.12, d), railMat); rail.position.set(x, y, z); scene.add(rail);
+  }
+
+  // safe zone: a soft ring around the plaza fountain
+  const ring = new THREE.Mesh(new THREE.RingGeometry(SAFE_ZONE.r - 0.35, SAFE_ZONE.r, 64).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#8aa28f', transparent: true, opacity: 0.7, depthWrite: false }));
+  ring.position.set(SAFE_ZONE.x, 0.13, SAFE_ZONE.z); scene.add(ring);
+
   const resize = () => {
     const w = canvas.clientWidth || window.innerWidth, h = canvas.clientHeight || window.innerHeight;
     renderer.setSize(w, h, false);
@@ -121,6 +139,7 @@ export class ChaseCamera {
   }
   zoom(d: number) { this.dist = Math.max(5, Math.min(24, this.dist + d)); }
 }
+
 
 
 

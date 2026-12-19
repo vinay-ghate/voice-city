@@ -20,11 +20,14 @@
 - [x] Shop names, windows and doors, animals with calls
 - [x] Global chat
 
+- [x] Weapons, health, respawn, kill counts, regeneration, safe zone, fence
+
 ## Next (scaling)
 - Send snapshots only for nearby players (interest management) and shard the city across processes.
 - Player cap and queueing per shard.
 - TURN server in the default compose file.
 - More games (board games, racing).
 - Spatial (left/right) voice panning, speaking indicator over avatars.
+
 
 

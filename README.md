@@ -7,11 +7,13 @@ A minimal low-poly 3D town in the browser. Everyone joins the same city, walks a
 - **Voice**: press the mic button or `M`. People within about 20 units hear you, quieter with distance. Mute anyone from the People panel.
 - **Minimap**: shows nearby people. Top of the map is where the camera looks.
 - **Games**: Tag, Ludo (classic board), Tic-Tac-Toe, Connect Four, Snakes & Ladders and a city Race with checkpoints. Open Games, create or join a lobby.
+- **Combat**: pick a weapon (fists, pistol, SMG, shotgun, sniper, water blaster), each with its own damage, fire rate and range. Everyone has 100 health; at 0 you are knocked out and respawn at a random spot after 3 s, with a short spawn protection. Health slowly comes back after 6 s without being hit. Kills and knock-outs are kept for the visit (they reset when you close the page or the server restarts). The ring around the fountain is a safe zone. Kill feed, streaks and a scoreboard (Tab). All hits are decided by the server.
+- **Fence**: a fence marks the edge of the city.
 - **Chat**: a global chat for everyone in the city (press Enter). Recent messages are shown to people who join later.
 - **Town**: shop signs with Indian names in English (Sharma Sweets, Iyer Cafe), windows and doors on every building, and animals (cows, dogs, cats, peacocks) that wander and call at random times. Everyone sees and hears the same animals.
 - No NPCs. Only real people.
 
-Controls: `W`/`S` or Up/Down move forward and back where your character faces, `A`/`D` or Left/Right turn it, and the camera swings back behind you. Drag the mouse (or one finger) to look around, wheel (or pinch) to zoom, `Q`/`E` rotate the camera, `1`-`5` pick a vehicle, `H` honks the horn (bell on a cycle, whistle on foot), `M` toggles the mic, `Enter` opens chat. On touch screens use the on-screen stick: up/down move, left/right turn. Press `?` for help, controls and a switch that labels every button. In the help panel you can also switch to camera-relative movement (W goes where the screen looks).
+Controls: `W`/`S` or Up/Down move forward and back where your character faces, `A`/`D` or Left/Right turn it, and the camera swings back behind you. Drag the mouse (or one finger) to look around, wheel (or pinch) to zoom, `Q`/`E` rotate the camera, `1`-`5` pick a vehicle, `H` honks the horn (bell on a cycle, whistle on foot), `M` toggles the mic, `F` (or a tap on the scene, or the Fire button) fires, `G` changes weapon, `Tab` shows scores, `Enter` opens chat. On touch screens use the on-screen stick: up/down move, left/right turn. Press `?` for help, controls and a switch that labels every button. In the help panel you can also switch to camera-relative movement (W goes where the screen looks).
 
 ## Run it
 
@@ -46,6 +48,7 @@ More in [docs/TESTING.md](docs/TESTING.md), [docs/ARCHITECTURE.md](docs/ARCHITEC
 ## Agents
 
 The `.kiro/` folder holds the agent team used to build this project: architect, team-lead, developer, tester, devops and docs-writer, plus skills for the PR flow, testing, Docker and docs.
+
 
 
 

@@ -1,4 +1,4 @@
-import { CITY, ROAD_CENTERS, VOICE_RADIUS, generateBuildings } from '@vc/shared';
+import { CITY, ROAD_CENTERS, SAFE_ZONE, VOICE_RADIUS, generateBuildings } from '@vc/shared';
 import type { Remote } from './remote';
 
 const BUILDINGS = generateBuildings();
@@ -36,7 +36,8 @@ export class Minimap {
     for (const r of ROAD_CENTERS) { ctx.fillRect(r - 6, -CITY.half, 12, CITY.half * 2); ctx.fillRect(-CITY.half, r - 6, CITY.half * 2, 12); }
     ctx.fillStyle = '#a9b4a3';
     for (const bd of BUILDINGS) ctx.fillRect(bd.x - bd.w / 2, bd.z - bd.d / 2, bd.w, bd.d);
-    ctx.strokeStyle = '#8a9a92'; ctx.lineWidth = 1 / s * 2; ctx.strokeRect(-CITY.half, -CITY.half, CITY.half * 2, CITY.half * 2);
+    ctx.strokeStyle = '#a8957c'; ctx.lineWidth = 1 / s * 3; ctx.strokeRect(-CITY.half, -CITY.half, CITY.half * 2, CITY.half * 2);   // fence
+    ctx.fillStyle = 'rgba(138,162,143,0.35)'; ctx.beginPath(); ctx.arc(SAFE_ZONE.x, SAFE_ZONE.z, SAFE_ZONE.r, 0, Math.PI * 2); ctx.fill();   // safe zone
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     // voice range
     ctx.strokeStyle = 'rgba(124,147,168,0.7)'; ctx.setLineDash([6, 6]); ctx.lineWidth = 2;
@@ -63,6 +64,7 @@ export class Minimap {
     ctx.beginPath(); ctx.moveTo(0, -12); ctx.lineTo(9, 9); ctx.lineTo(0, 4); ctx.lineTo(-9, 9); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
   }
 }
+
 
 
 

@@ -4,9 +4,12 @@ import { CITY } from './world';
 import type { LudoState } from './ludo';
 import type { TagView } from './tag';
 import type { GridState, SnakesState, RaceView } from './boardgames';
+import { WeaponKind, isWeapon } from './combat';
 
 export interface PlayerState { x: number; z: number; ry: number; v: VehicleKind; s: number }
-export interface PlayerInfo { id: string; avatar: AvatarConfig; state: PlayerState }
+/** Combat status of a player. Kills and deaths last for the current visit only. */
+export interface CombatInfo { hp: number; kills: number; deaths: number; streak: number; w: WeaponKind; alive: boolean }
+export interface PlayerInfo { id: string; avatar: AvatarConfig; state: PlayerState; c: CombatInfo }
 export type GameKind = 'tag' | 'ludo' | 'tictactoe' | 'connect4' | 'snakes' | 'race';
 export const GAME_KINDS: GameKind[] = ['tag', 'ludo', 'tictactoe', 'connect4', 'snakes', 'race'];
 export const GAME_MAX: Record<GameKind, number> = { tag: 8, ludo: 4, tictactoe: 2, connect4: 2, snakes: 4, race: 8 };
@@ -40,7 +43,9 @@ export type ClientMsg =
   | { t: 'signal'; to: string; data: unknown }
   | { t: 'game'; a: GameAction }
   | { t: 'chat'; text: string }
-  | { t: 'horn' };
+  | { t: 'horn' }
+  | { t: 'weapon'; w: WeaponKind }
+  | { t: 'shoot'; yaw: number };
 
 /** Snapshot row: [id, x, z, ry, vehicle, speed] */
 export type SnapRow = [string, number, number, number, VehicleKind, number];
@@ -48,6 +53,13 @@ export type ServerMsg =
   | { t: 'welcome'; id: string; players: PlayerInfo[]; ice: IceServer[]; games: GameView[]; chat: ChatMsg[] }
   | { t: 'chat'; msg: ChatMsg }
   | { t: 'horn'; id: string; v: VehicleKind }
+  | { t: 'weapon'; id: string; w: WeaponKind }
+  /** a shot: from (x, z) toward yaw, tracer length d, and who it hit (if anyone) */
+  | { t: 'shot'; id: string; w: WeaponKind; x: number; z: number; yaw: number; d: number; hit: string | null }
+  /** health changed; by/dmg are set when it was damage */
+  | { t: 'hp'; id: string; hp: number; by?: string; dmg?: number }
+  | { t: 'kill'; killer: string; victim: string; w: WeaponKind; streak: number }
+  | { t: 'respawn'; id: string; x: number; z: number }
   | { t: 'joined'; player: PlayerInfo }
   | { t: 'left'; id: string }
   | { t: 'snap'; p: SnapRow[] }
@@ -96,10 +108,13 @@ export function parseClientMsg(raw: string): ClientMsg | null {
       return null;
     case 'game': { const a = sanitizeAction(m.a); return a ? { t: 'game', a } : null; }
     case 'horn': return { t: 'horn' };
+    case 'weapon': return isWeapon(m.w) ? { t: 'weapon', w: m.w } : null;
+    case 'shoot': return num(m.yaw) && Math.abs(m.yaw) < 100 ? { t: 'shoot', yaw: m.yaw } : null;
     case 'chat': { const text = sanitizeChat(m.text); return text ? { t: 'chat', text } : null; }
     default: return null;
   }
 }
+
 
 
 

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { AvatarConfig, VehicleKind, heightScale } from '@vc/shared';
+import { AvatarConfig, MAX_HP, VehicleKind, WeaponKind, heightScale } from '@vc/shared';
 
 type V3 = [number, number, number];
 interface Spec { g: THREE.BufferGeometry; c: string; p?: V3; s?: V3; r?: V3 }
@@ -198,7 +198,36 @@ export function nameLabel(name: string): THREE.Sprite {
   return s;
 }
 
-/** A player: avatar + optional vehicle + name label. Position it with root.position / root.rotation.y. */
+// ---------- weapons ----------
+const weaponGeo = new Map<WeaponKind, THREE.BufferGeometry | null>();
+/** Small low-poly gun held in the right hand, pointing forward (+z). null for fists. */
+export function weaponGeometry(w: WeaponKind): THREE.BufferGeometry | null {
+  if (weaponGeo.has(w)) return weaponGeo.get(w)!;
+  const dark = '#4a4f55', wood = '#8a735f', metal = '#9aa3a8';
+  let g: THREE.BufferGeometry | null = null;
+  switch (w) {
+    case 'pistol': g = merged([{ g: BOX, c: dark, p: [0, 0, 0.12], s: [0.07, 0.09, 0.26] }, { g: BOX, c: dark, p: [0, -0.08, 0.02], s: [0.06, 0.14, 0.07] }]); break;
+    case 'smg': g = merged([{ g: BOX, c: dark, p: [0, 0, 0.18], s: [0.08, 0.1, 0.4] }, { g: BOX, c: dark, p: [0, -0.1, 0.1], s: [0.05, 0.16, 0.06] }, { g: BOX, c: metal, p: [0, 0.02, 0.42], s: [0.04, 0.04, 0.12] }]); break;
+    case 'shotgun': g = merged([{ g: BOX, c: wood, p: [0, -0.02, -0.02], s: [0.08, 0.1, 0.3] }, { g: BOX, c: dark, p: [0, 0.02, 0.32], s: [0.07, 0.07, 0.55] }]); break;
+    case 'sniper': g = merged([{ g: BOX, c: wood, p: [0, -0.02, 0.0], s: [0.07, 0.1, 0.34] }, { g: BOX, c: dark, p: [0, 0.01, 0.48], s: [0.05, 0.05, 0.75] }, { g: BOX, c: dark, p: [0, 0.1, 0.18], s: [0.05, 0.06, 0.24] }]); break;
+    case 'water': g = merged([{ g: BOX, c: '#7c93a8', p: [0, 0, 0.12], s: [0.1, 0.12, 0.3] }, { g: BOX, c: '#d4bf7a', p: [0, 0.12, 0.08], s: [0.12, 0.12, 0.14] }, { g: BOX, c: '#c79a8f', p: [0, -0.09, 0.0], s: [0.06, 0.14, 0.07] }]); break;
+    default: g = null;
+  }
+  weaponGeo.set(w, g);
+  return g;
+}
+
+// ---------- health bar ----------
+function drawHealth(canvas: HTMLCanvasElement, hp: number) {
+  const x = canvas.getContext('2d')!;
+  x.clearRect(0, 0, canvas.width, canvas.height);
+  x.fillStyle = 'rgba(61,72,82,0.75)'; x.beginPath(); x.roundRect(0, 0, canvas.width, canvas.height, 6); x.fill();
+  const k = Math.max(0, Math.min(1, hp / MAX_HP));
+  x.fillStyle = k > 0.5 ? '#8aa28f' : k > 0.25 ? '#d4bf7a' : '#c79a8f';
+  x.beginPath(); x.roundRect(3, 3, (canvas.width - 6) * k, canvas.height - 6, 4); x.fill();
+}
+
+/** A player: avatar + optional vehicle + name label + weapon + health bar. Position it with root.position / root.rotation.y. */
 export class PlayerModel {
   readonly root = new THREE.Group();
   private holder = new THREE.Group();
@@ -208,13 +237,26 @@ export class PlayerModel {
   private kind: VehicleKind = 'walk';
   private cfg: AvatarConfig;
   private t = Math.random() * 10;
+  private weapon: WeaponKind = 'fists';
+  private gun: THREE.Mesh | null = null;
+  private hpCanvas = document.createElement('canvas');
+  private hpTex: THREE.CanvasTexture;
+  private hpBar: THREE.Sprite;
+  private hp = MAX_HP;
+  private down = false;
+  private ghostUntil = 0;
   constructor(cfg: AvatarConfig, kind: VehicleKind = 'walk') {
     this.cfg = cfg;
+    this.hpCanvas.width = 128; this.hpCanvas.height = 16;
+    drawHealth(this.hpCanvas, MAX_HP);
+    this.hpTex = new THREE.CanvasTexture(this.hpCanvas); this.hpTex.colorSpace = THREE.SRGBColorSpace;
+    this.hpBar = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.hpTex, transparent: true, depthWrite: false }));
+    this.hpBar.scale.set(1.3, 0.16, 1); this.hpBar.visible = false;
     this.root.add(this.holder);
     this.rebuild(kind);
   }
   private free() {
-    this.holder.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); });
+    this.holder.traverse((o) => { if (o instanceof THREE.Mesh && o !== this.gun) o.geometry.dispose(); });
     if (this.label) (this.label.material as THREE.SpriteMaterial).dispose();
   }
   private rebuild(kind: VehicleKind) {
@@ -228,17 +270,50 @@ export class PlayerModel {
     this.rig.root.position.set(0, y, this.veh.hipY !== null ? -0.05 : 0);
     this.label = nameLabel(this.cfg.name);
     this.label.position.y = y + 1.95 * this.rig.scale + 0.35;
-    this.holder.add(this.label);
+    this.hpBar.position.y = this.label.position.y + 0.38;
+    this.holder.add(this.label, this.hpBar);
+    this.gun = null;
+    this.attachWeapon();
+  }
+  private attachWeapon() {
+    if (this.gun) { this.gun.removeFromParent(); this.gun = null; }
+    const g = weaponGeometry(this.weapon);
+    if (!g) return;
+    this.gun = new THREE.Mesh(g, MAT);
+    this.gun.position.set(0, -0.62, 0.06);          // in the right hand
+    this.gun.rotation.x = Math.PI / 2;               // point along the arm, which is raised to point forward
+    this.rig.armR.add(this.gun);
   }
   setAvatar(cfg: AvatarConfig) { this.cfg = cfg; this.rebuild(this.kind); }
   setVehicle(kind: VehicleKind) { if (kind !== this.kind) this.rebuild(kind); }
+  setWeapon(w: WeaponKind) { if (w !== this.weapon) { this.weapon = w; this.attachWeapon(); } }
+  setHealth(hp: number) {
+    const v = Math.round(hp);
+    if (v === this.hp) return;
+    this.hp = v; drawHealth(this.hpCanvas, v); this.hpTex.needsUpdate = true;
+    this.hpBar.visible = v < MAX_HP && !this.down;
+  }
+  /** Knocked out: lie flat on the ground. */
+  setDown(down: boolean) {
+    this.down = down;
+    this.holder.rotation.x = down ? -Math.PI / 2 : 0;
+    this.holder.position.y = down ? 0.25 : 0;
+    this.hpBar.visible = !down && this.hp < MAX_HP;
+  }
+  /** Blink for a while (spawn protection). */
+  ghost(ms: number) { this.ghostUntil = performance.now() + ms; }
   get vehicle() { return this.kind; }
+  get weaponKind() { return this.weapon; }
+  get isDown() { return this.down; }
   animate(speed: number, dt: number) {
     this.t += dt;
+    const now = performance.now();
+    this.holder.visible = now >= this.ghostUntil || Math.floor(now / 120) % 2 === 0;
+    if (this.down) return;
     animateAvatar(this.rig, this.veh.pose, speed, this.t);
+    if (this.gun) { this.rig.armR.rotation.x = -1.45; this.rig.armR.rotation.z = 0; }   // hold the weapon pointed forward
     for (const w of this.veh.wheels) w.mesh.rotation.x += (speed * dt) / w.r;
   }
-  dispose() { this.free(); this.holder.clear(); }
+  dispose() { this.free(); this.holder.clear(); this.hpTex.dispose(); (this.hpBar.material as THREE.SpriteMaterial).dispose(); }
 }
-
 

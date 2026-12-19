@@ -10,3 +10,4 @@ export * from './protocol';
 export * from './boardgames';
 export * from './town';
 export * from './animals';
+export * from './combat';
