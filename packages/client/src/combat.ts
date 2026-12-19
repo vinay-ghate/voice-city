@@ -7,9 +7,13 @@ import type { PlayerModel } from './models';
 import type { Remotes } from './remote';
 import { el, Hud } from './ui';
 import { playHitMarker, playHurt, playKill, playKnockout, playShot } from './sounds';
+import { Bullets } from './bullets';
+
+/** Weapon keys: vehicles use 1 to 5, weapons the keys after them. */
+export const WEAPON_KEYS: Record<string, WeaponKind> = { '6': 'fists', '7': 'pistol', '8': 'smg', '9': 'shotgun', '0': 'sniper', '-': 'water' };
+export const keyOf = (w: WeaponKind) => Object.keys(WEAPON_KEYS).find((k) => WEAPON_KEYS[k] === w) ?? '';
 
 const WEAPON_KEY = 'vc.weapon.v1';
-const TRACERS = 24;
 const HEAR_SHOTS = 70;
 
 export interface CombatDeps {
@@ -18,7 +22,6 @@ export interface CombatDeps {
   aimYaw: () => number; teleport: (x: number, z: number) => void; canvas: HTMLElement;
 }
 
-interface Tracer { line: THREE.Line; mat: THREE.LineBasicMaterial; until: number; life: number }
 
 const $ = (id: string) => document.getElementById(id)!;
 const isTyping = (t: EventTarget | null) => t instanceof HTMLElement && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA');
@@ -32,22 +35,13 @@ export class Combat {
   private trigger = false;
   private respawnAt = 0;
   private koBy = '';
-  private tracers: Tracer[] = [];
-  private aim: THREE.Mesh;
+  private bullets!: Bullets;
   private feed = $('killfeed');
   private safeToastAt = -1e9;
   private hitTimer = 0;
 
   constructor(private d: CombatDeps) {
-    for (let i = 0; i < TRACERS; i++) {
-      const geo = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 0, 0, 1], 3));
-      const mat = new THREE.LineBasicMaterial({ color: '#e9d8a6', transparent: true, opacity: 0, depthWrite: false });
-      const line = new THREE.Line(geo, mat); line.visible = false; line.frustumCulled = false;
-      d.scene.add(line); this.tracers.push({ line, mat, until: 0, life: 1 });
-    }
-    this.aim = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 1).rotateX(-Math.PI / 2).translate(0, 0.06, 0.5),
-      new THREE.MeshBasicMaterial({ color: '#3d4852', transparent: true, opacity: 0.22, depthWrite: false }));
-    this.aim.visible = false; d.scene.add(this.aim);
+    this.bullets = new Bullets(d.scene);
 
     let saved: unknown = null; try { saved = localStorage.getItem(WEAPON_KEY); } catch { /* blocked storage */ }
     this.mine.w = isWeapon(saved) ? saved : 'fists';
@@ -63,6 +57,7 @@ export class Combat {
       const k = e.key.toLowerCase();
       if (k === 'f' && !e.repeat) this.pull();
       if (k === 'g' && !e.repeat) this.cycleWeapon();
+      if (!e.repeat && WEAPON_KEYS[e.key]) this.setWeapon(WEAPON_KEYS[e.key]);
       if (e.key === 'Tab') { e.preventDefault(); this.toggleScores(); }
     });
     window.addEventListener('keyup', (e) => { if (e.key.toLowerCase() === 'f') this.trigger = false; });
@@ -116,7 +111,7 @@ export class Combat {
         b.addEventListener('click', () => this.setWeapon(w));
         const perSec = (1000 / d.rate).toFixed(d.rate < 1000 ? 1 : 2);
         list.append(el('div', { class: 'item weapon-row' },
-          el('span', {}, el('b', {}, d.label), el('br'), el('small', {}, `${d.damage} damage \u00b7 ${perSec}/s \u00b7 range ${d.range}${d.auto ? ' \u00b7 hold to fire' : ''}`)), b));
+          el('span', {}, el('b', {}, d.label), el('kbd', {}, keyOf(w)), el('br'), el('small', {}, `${d.damage} damage \u00b7 ${perSec}/s \u00b7 range ${d.range}${d.auto ? ' \u00b7 hold to fire' : ''}`)), b));
       }
       body.append(list);
     });
@@ -152,20 +147,13 @@ export class Combat {
     // show your own shot at once: predict where the tracer ends
     const targets = [...this.d.remotes.map.values()].filter((r) => r.c.alive && !inSafeZone(r.pose.x, r.pose.z)).map((r) => ({ id: r.id, x: r.pose.x, z: r.pose.z }));
     const r = resolveShot(this.d.me.x, this.d.me.z, yaw, this.mine.w, targets);
-    this.tracer(this.d.me.x, this.d.me.z, yaw, r.dist, this.mine.w, now);
+    this.tracer(this.d.me.x, this.d.me.z, yaw, r.dist, this.mine.w, now, !!r.hit);
     playShot(this.mine.w, 1);
     return true;
   }
 
-  private tracer(x: number, z: number, yaw: number, dist: number, w: WeaponKind, now: number) {
-    if (w === 'fists') return;
-    const t = this.tracers.find((q) => q.until < now) ?? this.tracers[0];
-    const p = t.line.geometry.getAttribute('position') as THREE.BufferAttribute;
-    const sx = x + Math.sin(yaw) * 0.6, sz = z + Math.cos(yaw) * 0.6;
-    p.setXYZ(0, sx, 1.3, sz); p.setXYZ(1, x + Math.sin(yaw) * dist, 1.2, z + Math.cos(yaw) * dist); p.needsUpdate = true;
-    t.line.geometry.computeBoundingSphere();
-    t.mat.color.set(WEAPONS[w].color);
-    t.life = w === 'sniper' ? 260 : 140; t.until = now + t.life; t.line.visible = true;
+  private tracer(x: number, z: number, yaw: number, dist: number, w: WeaponKind, now: number, hit = false) {
+    this.bullets.spawn(x, z, yaw, dist, w, hit, now);
   }
 
   // ---------- server messages ----------
@@ -178,7 +166,7 @@ export class Combat {
       case 'weapon': if (m.id !== self) this.d.remotes.setWeapon(m.id, m.w); return true;
       case 'shot': {
         if (m.id === self) return true;                         // already shown when fired
-        this.tracer(m.x, m.z, m.yaw, m.d, m.w, now);
+        this.tracer(m.x, m.z, m.yaw, m.d, m.w, now, !!m.hit);
         const dist = Math.hypot(m.x - this.d.me.x, m.z - this.d.me.z);
         if (dist < HEAR_SHOTS) playShot(m.w, (1 - dist / HEAR_SHOTS) ** 2 * 0.8);
         return true;
@@ -237,7 +225,7 @@ export class Combat {
     $('hpFill').className = hp > 50 ? '' : hp > 25 ? 'mid' : 'low';
     $('hpText').textContent = String(hp);
     $('kd').textContent = `${this.mine.kills} kills \u00b7 ${this.mine.deaths} knock-outs`;
-    $('btnWeapon').textContent = WEAPONS[this.mine.w].label;
+    $('btnWeapon').innerHTML = `${WEAPONS[this.mine.w].label}<kbd>${keyOf(this.mine.w)}</kbd>`;
   }
   private addFeed(text: string, weapon: string, mine: boolean) {
     const row = el('div', { class: `feed-row${mine ? ' mine' : ''}` }, text, el('small', {}, ` ${weapon}`));
@@ -255,20 +243,7 @@ export class Combat {
   /** Every frame: automatic fire, tracer fade, aim line, knock-out countdown. */
   update(now: number) {
     if (this.trigger && WEAPONS[this.mine.w].auto) this.fire(now);
-    for (const t of this.tracers) {
-      if (!t.line.visible) continue;
-      const left = t.until - now;
-      if (left <= 0) { t.line.visible = false; continue; }
-      t.mat.opacity = Math.min(1, left / t.life) * 0.9;
-    }
-    const def = WEAPONS[this.mine.w];
-    const showAim = this.mine.alive && this.mine.w !== 'fists' && !inSafeZone(this.d.me.x, this.d.me.z);
-    this.aim.visible = showAim;
-    if (showAim) {
-      this.aim.position.set(this.d.me.x, 0, this.d.me.z);
-      this.aim.rotation.y = this.d.aimYaw();
-      this.aim.scale.set(1, 1, Math.min(def.range, 28));
-    }
+    this.bullets.update(now);
     const ko = $('koOverlay');
     ko.hidden = this.mine.alive;
     if (!this.mine.alive) {
@@ -279,8 +254,10 @@ export class Combat {
   }
 
   /** Number of tracers currently on screen (test hook). */
-  get activeTracers() { return this.tracers.filter((t) => t.line.visible).length; }
+  get activeTracers() { return this.bullets.activeBullets; }
+  get fx() { return this.bullets; }
 }
 
 const article = (w: string) => (/^[aeiou]/i.test(w) ? `an ${w}` : `a ${w}`);
+
 

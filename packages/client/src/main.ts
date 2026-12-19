@@ -1,5 +1,5 @@
 import './style.css';
-import { Body, COLLIDERS, animalPose, collideWithPlayers, VEHICLES as VEH, GameView, IceServer, MoveState, ServerMsg, VEHICLES, VehicleKind, randomSpawn, stepDrive, stepMovement } from '@vc/shared';
+import { Body, COLLIDERS, animalPose, collideWithPlayers, VEHICLES as VEH, GameView, IceServer, MoveState, ServerMsg, VEHICLES, VEHICLE_KINDS, VehicleKind, randomSpawn, stepDrive, stepMovement } from '@vc/shared';
 import { createWorld, ChaseCamera } from './scene';
 import { PlayerModel, nameLabel } from './models';
 import { Input } from './input';
@@ -160,6 +160,10 @@ const net = new Net(Net.defaultUrl(), {
 
 hud.buildVehicleBar(setVehicle, doHorn);
 hud.setVehicle(profile.vehicle);
+// touch screens: the round thumb buttons above Fire
+document.getElementById('btnNextWeapon')!.addEventListener('click', () => combat.cycleWeapon());
+document.getElementById('btnVehicle')!.addEventListener('click', () => setVehicle(VEHICLE_KINDS[(VEHICLE_KINDS.indexOf(profile.vehicle) + 1) % VEHICLE_KINDS.length]));
+document.getElementById('btnHornT')!.addEventListener('click', () => doHorn());
 hud.setMe(profile.avatar);
 hud.on('me', () => hud.togglePanel('editor', 'Your avatar', (body) => renderEditor(body, profile.avatar, setAvatar)));
 async function voiceReport() {
@@ -257,6 +261,8 @@ net.start();
   mute(id: string, on: boolean) { if (on) muted.add(id); else muted.delete(id); },
   chat: { get messages() { return chat.messages.map((x) => ({ name: x.name, text: x.text })); }, get unread() { return chat.unreadCount; } },
   audioState: () => getAudioContext().state,
+  /** visible thin flat meshes lying on the ground near the player (the old aim line), for tests */
+  groundLines: () => world.scene.children.filter((o) => (o as THREE.Mesh).isMesh && o.visible && (o as THREE.Mesh).geometry?.type === 'PlaneGeometry' && Math.abs(o.position.x - me.x) < 1 && Math.abs(o.position.z - me.z) < 1).length,
   get bumps() { return bumps; },
   horn: { get heard() { return hornsHeard; }, get played() { return hornsPlayed; }, press: () => doHorn() }, settings,
   get raceTarget() { return minimap.marker; },
@@ -264,9 +270,11 @@ net.start();
   animals: { count: animals.list.length, kinds: [...new Set(animals.list.map((a) => a.kind))], get played() { return animals.played; }, get last() { return animals.lastCall; }, call: (i: number) => animals.call(i, me.x, me.z, Date.now()), pose: (i: number) => animalPose(animals.list[i], Date.now() / 1000) },
   get id() { return selfId; }, get minimapCount() { return minimap.drawn; }, get online() { return net.status === 'online'; }, get ice() { return ice; }, get games() { return games; },
   players: () => [...remotes.map.values()].map((r) => ({ id: r.id, name: r.avatar.name, age: r.avatar.age, gender: r.avatar.gender, x: r.pose.x, z: r.pose.z, v: r.v, hp: r.c.hp, alive: r.c.alive, kills: r.c.kills, deaths: r.c.deaths, w: r.c.w, down: r.model.isDown, held: r.model.weaponKind })),
-  combat: { get me() { return { ...combat.mine }; }, fire: () => combat.fire(performance.now()), weapon: (w: string) => combat.setWeapon(w as never), get shots() { return combat.shotsSent; }, get hits() { return combat.hitsLanded; }, get tracers() { return combat.activeTracers; }, get held() { return myModel.weaponKind; }, get down() { return myModel.isDown; } },
+  combat: { get me() { return { ...combat.mine }; }, fire: () => combat.fire(performance.now()), weapon: (w: string) => combat.setWeapon(w as never), get shots() { return combat.shotsSent; }, get hits() { return combat.hitsLanded; }, get tracers() { return combat.activeTracers; }, get fx() { return combat.fx; }, get held() { return myModel.weaponKind; }, get down() { return myModel.isDown; } },
   teleport(x: number, z: number, ry?: number) { me.x = x; me.z = z; me.speed = 0; if (ry !== undefined) { me.ry = ry; cam.yaw = ry; } },
 };
+
+
 
 
 

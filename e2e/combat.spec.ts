@@ -40,16 +40,16 @@ test('the weapon list: six weapons, equip one, G cycles, the choice shows in the
   await expect(a.locator('#panel .weapon-row')).toHaveCount(6);
   for (const t of ['Fists', 'Pistol', 'SMG', 'Shotgun', 'Sniper', 'Water blaster', 'hold to fire', 'damage']) await expect(a.locator('#panel')).toContainText(t);
   await a.click('[data-weapon="shotgun"]');
-  await expect(a.locator('#btnWeapon')).toHaveText('Shotgun');
+  await expect(a.locator('#btnWeapon')).toContainText('Shotgun');
   await expect(a.locator('[data-weapon="shotgun"]')).toHaveText('Equipped');
   expect(await vc(a, (v) => v.combat.held)).toBe('shotgun');
   await expect.poll(async () => (await seen(b, 'Asha'))?.held, { timeout: 15000 }).toBe('shotgun');   // others see it in your hand
   await a.click('#panelClose');
   await a.keyboard.press('g');
-  await expect(a.locator('#btnWeapon')).toHaveText('Sniper');
+  await expect(a.locator('#btnWeapon')).toContainText('Sniper');
   await a.screenshot({ path: 'test-results/weapons.png' });
   await a.reload(); await a.waitForFunction(() => (window as any).__vc?.online);
-  await expect(a.locator('#btnWeapon')).toHaveText('Sniper');
+  await expect(a.locator('#btnWeapon')).toContainText('Sniper');
   await expect.poll(async () => (await seen(b, 'Asha'))?.held, { timeout: 15000 }).toBe('sniper');
   await close(a, b);
 });
@@ -177,5 +177,46 @@ test('a quick tap on the scene fires, a camera drag does not', async ({ browser 
   expect(await vc(a, (v) => v.combat.shots)).toBe(0);
   await a.mouse.click(x, y);                                                                                     // tap
   await expect.poll(() => vc(a, (v) => v.combat.shots), { timeout: 5000 }).toBe(1);
+  await close(a);
+});
+
+test('weapon keys 6 to 0 and minus pick each weapon directly', async ({ browser }) => {
+  const a = await player(browser, 'Asha');
+  const expectWeapon = async (key: string, w: string, label: string) => {
+    await a.keyboard.press(key);
+    await expect.poll(() => vc(a, (v) => v.combat.me.w)).toBe(w);
+    await expect(a.locator('#btnWeapon')).toContainText(label);
+  };
+  await expectWeapon('7', 'pistol', 'Pistol'); await expectWeapon('8', 'smg', 'SMG'); await expectWeapon('9', 'shotgun', 'Shotgun');
+  await expectWeapon('0', 'sniper', 'Sniper'); await expectWeapon('-', 'water', 'Water blaster'); await expectWeapon('6', 'fists', 'Fists');
+  await a.keyboard.press('5');                                                  // 1 to 5 still choose vehicles
+  await expect.poll(() => vc(a, (v) => v.vehicle)).toBe('car');
+  expect(await vc(a, (v) => v.combat.me.w)).toBe('fists');
+  await a.click('#btnWeapon');
+  await expect(a.locator('.weapon-row kbd')).toHaveText(['6', '7', '8', '9', '0', '-']);
+  await close(a);
+});
+
+test('shooting shows bullets that fly forward and disappear; there is no aim line', async ({ browser }) => {
+  const a = await player(browser, 'Asha');
+  await a.evaluate(() => { const v = (window as any).__vc; v.teleport(-20, -90, 0); v.setYaw(0); v.combat.weapon('sniper'); });
+  await a.waitForTimeout(300);
+  await a.evaluate(() => (window as any).__vc.combat.weapon('water'));           // slow drops are easy to see in flight
+  await a.evaluate(() => (window as any).__vc.setYaw(0));
+  const first = await a.evaluate(() => { const v = (window as any).__vc; v.combat.fire(); return v.combat.fx.positions(); });
+  expect(first.length).toBe(1);
+  await a.waitForTimeout(150);
+  const later = await a.evaluate(() => (window as any).__vc.combat.fx.positions());
+  expect(later.length).toBe(1);
+  expect(later[0].z).toBeGreaterThan(first[0].z + 0.5);                          // it flew forward
+  await a.screenshot({ path: 'test-results/bullets.png' });
+  await expect.poll(() => vc(a, (v) => v.combat.fx.activeBullets), { timeout: 5000 }).toBe(0);
+  // the shotgun throws a spray
+  await a.evaluate(() => (window as any).__vc.combat.weapon('shotgun'));
+  await a.waitForTimeout(950);
+  expect(await a.evaluate(() => { const v = (window as any).__vc; v.combat.fire(); return v.combat.fx.activeBullets; })).toBe(5);
+  // no long line drawn on the ground in front of the player any more
+  const lines = await a.evaluate(() => (window as any).__vc.groundLines());
+  expect(lines).toBe(0);
   await close(a);
 });
