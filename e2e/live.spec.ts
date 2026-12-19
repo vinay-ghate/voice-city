@@ -21,12 +21,13 @@ test('deployed site loads, connects and shows the town', async ({ page }) => {
 });
 
 test('two visitors on the deployed site see each other through the proxy', async ({ browser }) => {
+  test.setTimeout(150000);   // two 3D pages rendered in software on one test machine compete for CPU
   const open = async (name: string) => {
     const ctx = await browser.newContext();
     const page = await ctx.newPage();
     await page.addInitScript((n) => localStorage.setItem('vc.profile.v1', JSON.stringify({ avatar: { name: n, age: 30, gender: 'female' }, vehicle: 'walk' })), name);
-    await page.goto(url!);
-    await page.waitForFunction(() => (window as any).__vc?.online && (window as any).__vc.id, null, { timeout: 30000 });
+    await page.goto(url!, { waitUntil: 'domcontentloaded', timeout: 60000 });
+    await page.waitForFunction(() => (window as any).__vc?.online && (window as any).__vc.id, null, { timeout: 60000 });
     return page;
   };
   const a = await open('LiveCheckA'), b = await open('LiveCheckB');
@@ -34,3 +35,4 @@ test('two visitors on the deployed site see each other through the proxy', async
   await expect.poll(() => b.evaluate(() => (window as any).__vc.players().map((p: any) => p.name)), { timeout: 20000 }).toContain('LiveCheckA');
   await a.close(); await b.close();
 });
+
