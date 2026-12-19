@@ -49,9 +49,7 @@ More in [docs/TESTING.md](docs/TESTING.md), [docs/ARCHITECTURE.md](docs/ARCHITEC
 
 The `.kiro/` folder holds the agent team used to build this project: architect, team-lead, developer, tester, devops and docs-writer, plus skills for the PR flow, testing, Docker and docs.
 
+## About
 
-
-
-
-
+Made by [Vinay Ghate](https://github.com/vinay-ghate) ([portfolio](https://v1nay.is-a.dev)). The in-game Help panel (`?`) has an About section with these links and the version.
 

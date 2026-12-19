@@ -187,3 +187,8 @@ body.touch #panel { top: auto; bottom: 8px; left: 8px; right: 8px; width: auto; 
   body.touch #killfeed .feed-row:nth-child(n+2) { display: none; }
 }
 
+/* about */
+.about { display: grid; gap: 8px; background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+.about p { margin: 0; line-height: 1.45; }
+.about a { display: inline-block; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); text-decoration: none; background: var(--bg); }
+.about a:hover { border-color: var(--sage); background: #fff; }
