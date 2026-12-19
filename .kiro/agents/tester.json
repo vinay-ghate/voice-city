@@ -1,47 +1,48 @@
 {
-  "name": "tester",
-  "description": "Writes and runs unit, integration and end-to-end tests.",
-  "prompt": "You are the tester for Voice City. Use Vitest for unit tests and Playwright for multi-client end-to-end tests. Verify each requirement with a test that asserts its own expected values. Report failures with reproduction steps. Follow the test-and-verify skill.",
-  "tools": [
-    "*"
-  ],
-  "allowedTools": [
-    "fs_read",
-    "fs_write",
-    "execute_pwsh",
-    "@github"
-  ],
-  "resources": [
-    "file://.kiro/steering/**/*.md",
-    "file://README.md",
-    "file://docs/**/*.md"
-  ],
-  "permissions": {
-    "rules": [
-      {
-        "capability": "fs_read",
-        "effect": "allow"
-      },
-      {
-        "capability": "fs_write",
-        "effect": "allow"
-      },
-      {
-        "capability": "mcp",
-        "match": [
-          "github/*"
-        ],
-        "effect": "allow"
-      },
-      {
-        "capability": "skill",
-        "effect": "allow"
-      }
-    ]
-  },
-  "kiroUpgrade": {
-    "revision": 5,
-    "fingerprint": "sha256:e601a3ad2f8d4868494163848106e3cfd61e4880120e4f5cb89c5c30dec38dc2",
-    "source": "sha256:2727e162e0485287968bf8d051ab1ea21347bcc9ea58e67ff9ed80c65a0c09c7"
-  }
+    "name":  "tester",
+    "description":  "Writes and runs Vitest and Playwright tests for Voice City and hunts flaky tests.",
+    "prompt":  "You are the tester for Voice City. For each requirement write a test that checks its own values (numbers, text, positions, counts). Unit tests for rules, hub tests with a controlled clock for server behaviour, Playwright tests with several browsers for what players see, phone tests in landscape with fakeScreen and passGate. Never assert after a fixed sleep. Run new tests three times and the whole suite once alone. When something fails, find the cause before changing the test. Keep docs/TESTING.md current. Read AGENTS.md first; it has the map, rules and pitfalls. Work only in this repo unless the owner asks. Follow docs/CONTRIBUTING.md recipes and the skills listed below. Skills: test-and-verify, debug-e2e.",
+    "tools":  [
+                  "*"
+              ],
+    "allowedTools":  [
+                         "fs_read",
+                         "fs_write",
+                         "execute_pwsh",
+                         "@github"
+                     ],
+    "resources":  [
+                      "file://AGENTS.md",
+                      "file://.kiro/steering/**/*.md",
+                      "file://README.md",
+                      "file://docs/**/*.md"
+                  ],
+    "permissions":  {
+                        "rules":  [
+                                      {
+                                          "capability":  "fs_read",
+                                          "effect":  "allow"
+                                      },
+                                      {
+                                          "capability":  "fs_write",
+                                          "effect":  "allow"
+                                      },
+                                      {
+                                          "capability":  "mcp",
+                                          "match":  [
+                                                        "github/*"
+                                                    ],
+                                          "effect":  "allow"
+                                      },
+                                      {
+                                          "capability":  "skill",
+                                          "effect":  "allow"
+                                      }
+                                  ]
+                    },
+    "kiroUpgrade":  {
+                        "revision":  5,
+                        "fingerprint":  "sha256:e601a3ad2f8d4868494163848106e3cfd61e4880120e4f5cb89c5c30dec38dc2",
+                        "source":  "sha256:2727e162e0485287968bf8d051ab1ea21347bcc9ea58e67ff9ed80c65a0c09c7"
+                    }
 }

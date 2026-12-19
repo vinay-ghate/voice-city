@@ -60,3 +60,59 @@ handle_path /voice-city/* {
 
 Run the container on a free local port, for example `docker run -d --name voice-city --restart unless-stopped -p 127.0.0.1:8091:8080 voice-city:latest`. WebSocket upgrades work through `reverse_proxy` without extra settings. Smoke test the deployed site with `LIVE_URL=https://your.domain/voice-city/ npx playwright test e2e/live.spec.ts`.
 
+
+## Production (the live site)
+
+The live site, https://v1nay.duckdns.org/voice-city/, runs on the owner's Oracle Cloud VM (Ubuntu, 1 GB RAM):
+
+- Caddy (system service, `/etc/caddy/Caddyfile`) serves several sites. The `v1nay.duckdns.org` block has the
+  `/voice-city` route shown above, placed before its catch-all `handle`. Other routes on that VM are not ours: do not touch them.
+- The app container is named `voice-city`, listens on `127.0.0.1:8091` only, and runs with
+  `--restart unless-stopped --read-only --cap-drop ALL --security-opt no-new-privileges:true --memory 192m --memory-swap 192m --pids-limit 100`.
+- The image is built on a developer machine (the VM is small) and copied over. The previous image is kept as
+  `voice-city:previous` for rollback.
+- SSH access is given by the owner. Never commit keys, key paths or the VM's address.
+
+### Update the live site
+
+Only after GitHub CI is green on `main`, and only when the owner wants it.
+
+```bash
+# on the developer machine, from an up-to-date main
+docker build --platform linux/amd64 -t voice-city:latest .
+docker save -o voice-city-image.tar voice-city:latest
+scp -i <key> voice-city-image.tar ubuntu@<vm>:/tmp/voice-city-image.tar
+
+# on the VM
+sudo docker tag voice-city:latest voice-city:previous          # keep the running version for rollback
+sudo docker load -i /tmp/voice-city-image.tar && rm /tmp/voice-city-image.tar
+sudo docker rm -f voice-city
+sudo docker run -d --name voice-city --restart unless-stopped -p 127.0.0.1:8091:8080 \
+  --read-only --cap-drop ALL --security-opt no-new-privileges:true --memory 192m --memory-swap 192m --pids-limit 100 \
+  voice-city:latest
+curl -s http://127.0.0.1:8091/health
+```
+
+Then check from outside: `curl https://v1nay.duckdns.org/voice-city/health` and
+`LIVE_URL=https://v1nay.duckdns.org/voice-city/ npx playwright test e2e/live.spec.ts`. A restart disconnects players
+for a moment (they reconnect by themselves) and clears chat and scores; mention that to the owner if people are online
+(`/health` shows the player count).
+
+### Roll back
+
+```bash
+sudo docker rm -f voice-city
+sudo docker tag voice-city:previous voice-city:latest
+# then the same docker run command as above
+```
+
+### Change the Caddy route
+
+Back up first (`sudo cp -p /etc/caddy/Caddyfile /etc/caddy/Caddyfile.bak-$(date +%Y%m%d%H%M%S)`), edit, then
+`sudo caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile` and only if valid `sudo systemctl reload caddy`.
+Check every other site on the VM still answers afterwards.
+
+### Voice relay (not set up yet)
+
+Voice uses Google's public STUN server. Some mobile and office networks need a TURN relay; that needs extra ports
+opened in the OCI network rules and the VM firewall (today only 22, 80 and 443 are open). Ask the owner before doing it.

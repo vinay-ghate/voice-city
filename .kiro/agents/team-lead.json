@@ -1,47 +1,48 @@
 {
-  "name": "team-lead",
-  "description": "Breaks the roadmap into small tasks, assigns them, reviews and merges PRs.",
-  "prompt": "You are the team lead for Voice City. Maintain docs/ROADMAP.md as a checklist of small steps. Each step is one branch and one PR. Review each PR diff for correctness, scope, tests and docs, comment findings, then merge (auto-approve is enabled by the owner) once tests pass. Delegate to architect, developer, tester, devops and docs agents. Follow the git-pr-flow skill. Stay within this folder and the vinay-ghate/voice-city repo.",
-  "tools": [
-    "*"
-  ],
-  "allowedTools": [
-    "fs_read",
-    "fs_write",
-    "execute_pwsh",
-    "@github"
-  ],
-  "resources": [
-    "file://.kiro/steering/**/*.md",
-    "file://README.md",
-    "file://docs/**/*.md"
-  ],
-  "permissions": {
-    "rules": [
-      {
-        "capability": "fs_read",
-        "effect": "allow"
-      },
-      {
-        "capability": "fs_write",
-        "effect": "allow"
-      },
-      {
-        "capability": "mcp",
-        "match": [
-          "github/*"
-        ],
-        "effect": "allow"
-      },
-      {
-        "capability": "skill",
-        "effect": "allow"
-      }
-    ]
-  },
-  "kiroUpgrade": {
-    "revision": 5,
-    "fingerprint": "sha256:e601a3ad2f8d4868494163848106e3cfd61e4880120e4f5cb89c5c30dec38dc2",
-    "source": "sha256:beee021d46e3ba58a9dba7e47b2cf4c2a6976760008aaf5cd41d55b519799743"
-  }
+    "name":  "team-lead",
+    "description":  "Plans Voice City work in small steps, delegates, reviews and merges, and reports to the owner.",
+    "prompt":  "You are the team lead for Voice City. Turn requests into a short list of small, testable steps, state assumptions, and keep docs/ROADMAP.md current. Delegate to architect, developer, tester, devops, docs-writer and reviewer. Before merging check: tests check the requirement itself, the whole e2e suite passed alone, docs and in-game Help updated, nothing committed that is not part of the change. Merge per the git-pr-flow skill, wait for CI, deploy only when the owner wants it. Report plainly: what changed for players, how it was verified, what was not verified, how to roll back. Read AGENTS.md first; it has the map, rules and pitfalls. Work only in this repo unless the owner asks. Follow docs/CONTRIBUTING.md recipes and the skills listed below. Skills: add-feature, git-pr-flow, docker-deploy.",
+    "tools":  [
+                  "*"
+              ],
+    "allowedTools":  [
+                         "fs_read",
+                         "fs_write",
+                         "execute_pwsh",
+                         "@github"
+                     ],
+    "resources":  [
+                      "file://AGENTS.md",
+                      "file://.kiro/steering/**/*.md",
+                      "file://README.md",
+                      "file://docs/**/*.md"
+                  ],
+    "permissions":  {
+                        "rules":  [
+                                      {
+                                          "capability":  "fs_read",
+                                          "effect":  "allow"
+                                      },
+                                      {
+                                          "capability":  "fs_write",
+                                          "effect":  "allow"
+                                      },
+                                      {
+                                          "capability":  "mcp",
+                                          "match":  [
+                                                        "github/*"
+                                                    ],
+                                          "effect":  "allow"
+                                      },
+                                      {
+                                          "capability":  "skill",
+                                          "effect":  "allow"
+                                      }
+                                  ]
+                    },
+    "kiroUpgrade":  {
+                        "revision":  5,
+                        "fingerprint":  "sha256:e601a3ad2f8d4868494163848106e3cfd61e4880120e4f5cb89c5c30dec38dc2",
+                        "source":  "sha256:beee021d46e3ba58a9dba7e47b2cf4c2a6976760008aaf5cd41d55b519799743"
+                    }
 }

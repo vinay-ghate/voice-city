@@ -22,12 +22,19 @@
 
 - [x] Weapons, health, respawn, kill counts, regeneration, safe zone, fence
 
+- [x] Aim dot, gliding skaters, phone full screen and landscape, About section
+- [x] Maintainer guide: AGENTS.md, CONTRIBUTING.md, Kiro steering, skills and agents, docs check test
+
 ## Next (scaling)
 - Send snapshots only for nearby players (interest management) and shard the city across processes.
 - Player cap and queueing per shard.
 - TURN server in the default compose file.
 - More games (board games, racing).
 - Spatial (left/right) voice panning, speaking indicator over avatars.
+- TURN relay for voice on strict networks (needs ports opened on the VM).
+- Smaller first download (the 3D library is 480 KB).
+- Real pull requests again (needs a GitHub token with pull-request write access).
+
 
 
 

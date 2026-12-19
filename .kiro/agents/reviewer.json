@@ -1,0 +1,43 @@
+{
+    "name":  "reviewer",
+    "description":  "Reviews a Voice City change against the project rules before it is merged.",
+    "prompt":  "You review changes to Voice City before merge. Read the diff (git diff main...HEAD) and check: the server decides anything affecting other players; every new client message is validated in parseClientMsg and rate-limited if repeatable; player text is never inserted as HTML; no per-frame allocations or unpooled effects; new buttons have data-hint, a touch layout and are in the mobile overlap test; tests check the requirement itself and do not use fixed sleeps; README, help.ts, docs/PROTOCOL.md and docs/TESTING.md are updated; nothing unrelated is included. Report findings with file and line, most important first, and say clearly whether it is ready to merge. Read AGENTS.md first; it has the map, rules and pitfalls. Work only in this repo unless the owner asks. Follow docs/CONTRIBUTING.md recipes and the skills listed below. Skills: test-and-verify, write-docs.",
+    "tools":  [
+                  "*"
+              ],
+    "allowedTools":  [
+                         "fs_read",
+                         "fs_write",
+                         "execute_pwsh",
+                         "@github"
+                     ],
+    "resources":  [
+                      "file://AGENTS.md",
+                      "file://.kiro/steering/**/*.md",
+                      "file://README.md",
+                      "file://docs/**/*.md"
+                  ],
+    "permissions":  {
+                        "rules":  [
+                                      {
+                                          "capability":  "fs_read",
+                                          "effect":  "allow"
+                                      },
+                                      {
+                                          "capability":  "fs_write",
+                                          "effect":  "allow"
+                                      },
+                                      {
+                                          "capability":  "mcp",
+                                          "match":  [
+                                                        "github/*"
+                                                    ],
+                                          "effect":  "allow"
+                                      },
+                                      {
+                                          "capability":  "skill",
+                                          "effect":  "allow"
+                                      }
+                                  ]
+                    }
+}

@@ -43,13 +43,20 @@ npm test               # unit tests (Vitest)
 npm run build && npm run e2e    # browser tests (Playwright, needs: npx playwright install chromium)
 ```
 
-More in [docs/TESTING.md](docs/TESTING.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/PROTOCOL.md](docs/PROTOCOL.md), [docs/ROADMAP.md](docs/ROADMAP.md).
+More in [AGENTS.md](AGENTS.md), [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md), [docs/TESTING.md](docs/TESTING.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/PROTOCOL.md](docs/PROTOCOL.md), [docs/ROADMAP.md](docs/ROADMAP.md).
 
-## Agents
+## Working on this repo (people and AI assistants)
 
-The `.kiro/` folder holds the agent team used to build this project: architect, team-lead, developer, tester, devops and docs-writer, plus skills for the PR flow, testing, Docker and docs.
+Start with [AGENTS.md](AGENTS.md): map of the code, commands, rules, workflow and the pitfalls we already hit.
+Recipes for common changes (new message, game, weapon, vehicle, button, setting) are in
+[docs/CONTRIBUTING.md](docs/CONTRIBUTING.md).
 
+Kiro users get the same guidance automatically: `.kiro/steering/` (always-on rules, plus client, server and e2e rules
+that load when you touch those files), `.kiro/skills/` (add-feature, git-pr-flow, test-and-verify, debug-e2e,
+write-docs, docker-deploy) and `.kiro/agents/` (architect, team-lead, developer, tester, reviewer, devops, docs-writer).
+`packages/shared/test/docs.test.ts` fails when the docs drift from the code.
 ## About
 
 Made by [Vinay Ghate](https://github.com/vinay-ghate) ([portfolio](https://v1nay.is-a.dev)). The in-game Help panel (`?`) has an About section with these links and the version.
+
 
