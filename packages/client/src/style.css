@@ -142,3 +142,25 @@ body:has(#panel:not([hidden])) #killfeed { right: 384px; }
 .score-row.me { border-color: var(--sage); background: var(--sage-soft); }
 .score { text-align: right; }
 @media (max-width: 600px) { .hpbar { width: 130px; } #btnFire { bottom: 136px; width: 70px; height: 70px; } body:has(#panel:not([hidden])) #killfeed { display: none; } }
+/* ---------- touch screens: left thumb = joystick, right thumb = Fire and quick buttons ---------- */
+button { touch-action: manipulation; }
+#touchPad { display: none; }
+#btnWeapon kbd, .weapon-row kbd { color: var(--muted); font-size: 11px; margin-left: 5px; }
+body.touch #vehicles { display: none; }
+body.touch #btnWeapon kbd, body.touch .weapon-row kbd { display: none; }
+body.touch #joystick { left: calc(18px + env(safe-area-inset-left)); bottom: calc(18px + env(safe-area-inset-bottom)); width: 132px; height: 132px; }
+body.touch #joystick .knob { width: 54px; height: 54px; }
+body.touch #btnFire { right: calc(18px + env(safe-area-inset-right)); bottom: calc(20px + env(safe-area-inset-bottom)); width: 88px; height: 88px; font-size: 17px; }
+body.touch #touchPad { display: flex; gap: 10px; position: absolute; right: calc(18px + env(safe-area-inset-right)); bottom: calc(124px + env(safe-area-inset-bottom)); }
+body.touch #touchPad button { width: 56px; height: 56px; min-height: 0; padding: 0; border-radius: 50%; font-size: 12px; }
+body.touch #minimap { top: 58px; right: 12px; bottom: auto; width: 96px; height: 96px; }
+body.touch .tr { gap: 6px; margin: 10px; }
+body.touch .tr button { padding: 6px 9px; min-height: 34px; font-size: 13px; }
+body.touch .bl { top: 104px; bottom: auto; margin: 12px; gap: 6px; }
+body.touch .bl button { padding: 6px 10px; min-height: 32px; font-size: 13px; }
+body.touch #killfeed { top: 156px; left: 12px; right: auto; justify-items: start; }
+body.touch #killfeed .feed-row:nth-child(n+4) { display: none; }
+body.touch #safeBadge { top: auto; bottom: calc(170px + env(safe-area-inset-bottom)); }
+body.touch #gamechip { top: auto; bottom: calc(206px + env(safe-area-inset-bottom)); }
+body.touch #panel { top: auto; bottom: 8px; left: 8px; right: 8px; width: auto; max-height: 62vh; }
+@media (max-width: 480px) { body.touch #btnMic span { display: none; } body.touch #btnMic .dot { margin-right: 0; } body.touch .hpbar { width: 120px; } }

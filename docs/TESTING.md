@@ -31,6 +31,8 @@
 | Health, knock-out, respawn at a random point, kill counts kept after dying, reset on reload | `e2e/combat.spec.ts`, `server/test/combat.test.ts` |
 | Health regeneration, safe zone, spawn protection, walls block shots | `e2e/combat.spec.ts`, `server/test/combat.test.ts` |
 | Fence at the city edge, gun points forward | `e2e/combat.spec.ts`, `client/test/weapons-model.test.ts` |
+| Bullets fly and vanish, shotgun spray, no aim line, weapon keys 6-0 and minus | `e2e/combat.spec.ts`, `client/test/bullets.test.ts` |
+| Phone layout (portrait and landscape): no overlapping or off-screen controls, thumb buttons, hold Fire, bottom-sheet panels | `e2e/mobile.spec.ts` |
 | Vehicles have wheels | `client/test/vehicles.test.ts` |
 | Android: one-finger camera, pinch zoom, joystick | `e2e/touch.spec.ts` (Pixel 7 emulation, real touch events) |
 | Voice connects before you are in earshot, low-latency playback | `e2e/voice.spec.ts` |
@@ -55,6 +57,7 @@ Headless Chromium renders with a software GL driver, so the page runs at a low f
 - Real microphones and speakers (the e2e tests use Chrome's fake audio device and check received audio bytes and gain values).
 - Voice across NAT. This needs a TURN server, set through `ICE_SERVERS` (see DEPLOY.md).
 - Load testing with many players.
+
 
 
 

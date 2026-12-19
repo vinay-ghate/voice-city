@@ -19,7 +19,7 @@ export class Hud {
   constructor() {
     $('panelClose').addEventListener('click', () => this.closePanel());
     window.addEventListener('keydown', (e) => { if (e.key === 'Escape') this.closePanel(); });
-    if (matchMedia('(hover: none) and (pointer: coarse)').matches) this.joystick.hidden = false;
+    if (matchMedia('(hover: none) and (pointer: coarse)').matches) { this.joystick.hidden = false; document.body.classList.add('touch'); }
     const hints: Record<string, string> = { me: 'Edit your avatar', btnChat: 'Global chat (Enter)', btnPeople: 'People nearby, mute', btnMic: 'Talk (M)', btnHelp: 'Help and settings', btnGames: 'Play games' };
     for (const [id, text] of Object.entries(hints)) { const b = document.getElementById(id); if (b) b.dataset.hint = text; }
     for (const [id, text] of [['minimapHint', 'Minimap: people near you'], ['joyHint', 'Stick: up/down move, left/right turn']]) { const d = document.createElement('div'); d.id = id; d.className = 'hint-chip'; d.textContent = text; document.getElementById('hud')!.appendChild(d); }
@@ -45,6 +45,7 @@ export class Hud {
   }
   setVehicle(k: VehicleKind) {
     this.vehiclesEl.querySelectorAll('button[data-vehicle]').forEach((b) => b.setAttribute('aria-pressed', String((b as HTMLElement).dataset.vehicle === k)));
+    const vb = document.getElementById('btnVehicle'); if (vb) vb.textContent = VEHICLES[k].label;
     if (this.hornBtn) this.hornBtn.innerHTML = `${k === 'cycle' ? 'Bell' : k === 'bike' || k === 'car' ? 'Horn' : 'Whistle'}<kbd>H</kbd>`;
   }  setMe(a: AvatarConfig) {
     $('meName').textContent = a.name;
@@ -83,5 +84,6 @@ export function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial
   e.append(...kids);
   return e;
 }
+
 
 
