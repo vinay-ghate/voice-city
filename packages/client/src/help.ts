@@ -62,7 +62,30 @@ export function renderHelp(body: HTMLElement, settings: Settings, onChange: (s: 
   }
   section('Controls', KEYS);
   section('What the buttons do', BUTTONS);
+
+  // ---------- about ----------
+  const link = (href: string, text: string) => el('a', { href, target: '_blank', rel: 'noopener noreferrer' }, text);
+  const version = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev';
+  const built = typeof __BUILD_DATE__ === 'string' ? __BUILD_DATE__ : '';
+  body.append(
+    el('h3', { class: 'help-h', id: 'about' }, 'About'),
+    el('div', { class: 'about', id: 'about-box' },
+      el('p', {}, el('b', {}, 'Voice City'), ' is a small low-poly 3D town in the browser. Walk, skate, cycle or drive around, meet people, talk to whoever is close by, and play games: Tag, Ludo, Tic-Tac-Toe, Connect Four, Snakes & Ladders, a city race, and a friendly shoot-out.'),
+      el('p', {}, 'Made by ', el('b', {}, 'Vinay Ghate'), '.'),
+      el('div', { class: 'actions' },
+        link(ABOUT.repo, 'Source code on GitHub'),
+        link(ABOUT.portfolio, 'Vinay\u2019s portfolio'),
+        link(ABOUT.profile, 'GitHub profile')),
+      el('p', { class: 'muted' }, 'Built with TypeScript, Three.js, WebSockets and WebRTC. No accounts and no tracking: your avatar and settings stay in this browser, voice goes straight between players, and chat and scores live in the server\u2019s memory only.'),
+      el('p', { class: 'muted', id: 'about-version' }, `Version ${version}${built ? ` \u00b7 built ${built}` : ''}`)));
 }
+
+export const ABOUT = {
+  repo: 'https://github.com/vinay-ghate/voice-city',
+  portfolio: 'https://v1nay.is-a.dev',
+  profile: 'https://github.com/vinay-ghate',
+};
+
 
 
 
