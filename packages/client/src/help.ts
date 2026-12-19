@@ -8,7 +8,7 @@ const KEYS: [string, string][] = [
 ];
 const BUTTONS: [string, string][] = [
   ['Your name (top left)', 'Change name, age, gender, hair and clothes'], ['Chat', 'Global chat for everyone in the city'], ['People', 'Who is near you, with a mute button for each'],
-  ['Mic', 'Turn your microphone on or off. People close to you hear you, quieter with distance'], ['?', 'This help'], ['Games', 'Tag, Ludo, Tic-Tac-Toe, Connect Four, Snakes & Ladders, Race'], ['Weapon (bottom left)', 'Pick fists, pistol, SMG, shotgun, sniper or water blaster. Each has its own damage, speed and range'], ['Scores', 'Kills and knock-outs for this visit'], ['Fire', 'Shoot where the camera looks'], ['On a phone', 'Left thumb: joystick (up and down move, left and right turn). Right thumb: Fire, and the round buttons above it for next weapon, vehicle and horn. Drag the scene to look around, pinch to zoom'], ['Health bar (top left)', 'At 0 you are knocked out and come back somewhere else after 3 s. Health slowly returns if you are not hit for 6 s. The ring around the fountain is a safe zone'],
+  ['Mic', 'Turn your microphone on or off. People close to you hear you, quieter with distance'], ['?', 'This help'], ['Games', 'Tag, Ludo, Tic-Tac-Toe, Connect Four, Snakes & Ladders, Race'], ['Weapon (bottom left)', 'Pick fists, pistol, SMG, shotgun, sniper or water blaster. Each has its own damage, speed and range'], ['Scores', 'Kills and knock-outs for this visit'], ['Fire', 'Shoot where the camera looks. With a gun out, a dot shows where the shot lands; it turns into a rose ring on anyone in your line of fire'], ['On a phone', 'Left thumb: joystick (up and down move, left and right turn). Right thumb: Fire, and the round buttons above it for next weapon, vehicle and horn. Drag the scene to look around, pinch to zoom'], ['Health bar (top left)', 'At 0 you are knocked out and come back somewhere else after 3 s. Health slowly returns if you are not hit for 6 s. The ring around the fountain is a safe zone'],
   ['Walk, Skates, Cycle, Bike, Car', 'Pick your vehicle'], ['Horn', 'Honk, ring or whistle. Nearby players hear it'], ['Round map', 'Shows people near you. Dashed circle = how far your voice carries'],
 ];
 
@@ -63,6 +63,7 @@ export function renderHelp(body: HTMLElement, settings: Settings, onChange: (s: 
   section('Controls', KEYS);
   section('What the buttons do', BUTTONS);
 }
+
 
 
 

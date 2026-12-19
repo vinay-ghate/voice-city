@@ -33,3 +33,25 @@ describe('weapons in the hand', () => {
   });
 });
 
+
+describe('skating animation', () => {
+  it('skaters glide: legs swing far less than when walking, and push sideways instead of stepping forward', async () => {
+    const { buildAvatar, animateAvatar } = await import('../src/models');
+    const a = buildAvatar(randomAvatar(mulberry32(3)));
+    const range = (pose: 'stand' | 'skate') => {
+      let fwd = 0, side = 0;
+      for (let t = 0; t < 4; t += 0.02) { animateAvatar(a, pose, 6, t); fwd = Math.max(fwd, Math.abs(a.legL.rotation.x)); side = Math.max(side, Math.abs(a.legL.rotation.z), Math.abs(a.legR.rotation.z)); }
+      return { fwd, side };
+    };
+    const walk = range('stand'), skate = range('skate');
+    expect(walk.fwd).toBeGreaterThan(0.6);              // walking strides
+    expect(skate.fwd).toBeLessThan(0.2);                // no walking stride on skates
+    expect(skate.side).toBeGreaterThan(0.15);           // a side push
+    expect(skate.side).toBeLessThan(0.4);
+  });
+  it('skates use the gliding pose', async () => {
+    const { buildVehicle } = await import('../src/models');
+    expect(buildVehicle('skates').pose).toBe('skate');
+    expect(buildVehicle('walk').pose).toBe('stand');
+  });
+});

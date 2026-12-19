@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {
-  CombatInfo, MAX_HP, MoveState, RESPAWN_MS, SPAWN_PROTECT_MS, ServerMsg, WEAPONS, WEAPON_KINDS, WeaponKind,
+  CombatInfo, MAX_HP, MoveState, Target, RESPAWN_MS, SPAWN_PROTECT_MS, ServerMsg, WEAPONS, WEAPON_KINDS, WeaponKind,
   inSafeZone, isWeapon, resolveShot, streakName,
 } from '@vc/shared';
 import type { PlayerModel } from './models';
@@ -19,7 +19,7 @@ const HEAR_SHOTS = 70;
 export interface CombatDeps {
   scene: THREE.Scene; hud: Hud; send: (m: { t: 'weapon'; w: WeaponKind } | { t: 'shoot'; yaw: number }) => void;
   selfId: () => string | null; me: MoveState; myModel: PlayerModel; remotes: Remotes;
-  aimYaw: () => number; teleport: (x: number, z: number) => void; canvas: HTMLElement;
+  aimYaw: () => number; teleport: (x: number, z: number) => void; canvas: HTMLElement; camera: THREE.Camera;
 }
 
 
@@ -39,6 +39,11 @@ export class Combat {
   private feed = $('killfeed');
   private safeToastAt = -1e9;
   private hitTimer = 0;
+  // aim dot: where the next shot would land
+  private aimDot = $('aimDot');
+  private aimV = new THREE.Vector3();
+  private aimTargets: Target[] = [];
+  readonly aim = { visible: false, x: 0, y: 0, locked: false, target: '' };
 
   constructor(private d: CombatDeps) {
     this.bullets = new Bullets(d.scene);
@@ -244,6 +249,7 @@ export class Combat {
   update(now: number) {
     if (this.trigger && WEAPONS[this.mine.w].auto) this.fire(now);
     this.bullets.update(now);
+    this.updateAim();
     const ko = $('koOverlay');
     ko.hidden = this.mine.alive;
     if (!this.mine.alive) {
@@ -253,11 +259,38 @@ export class Combat {
     $('safeBadge').hidden = !inSafeZone(this.d.me.x, this.d.me.z);
   }
 
+  /** Place the aim dot where the next shot would land; it snaps onto a player who is in the line of fire. */
+  private updateAim() {
+    const me = this.d.me, w = this.mine.w, a = this.aim;
+    const show = this.mine.alive && w !== 'fists' && !inSafeZone(me.x, me.z);
+    if (!show) { if (a.visible) { a.visible = false; this.aimDot.hidden = true; } return; }
+    let n = 0;
+    for (const r of this.d.remotes.map.values()) {
+      if (!r.c.alive || inSafeZone(r.pose.x, r.pose.z)) continue;
+      const t = (this.aimTargets[n] ??= { id: '', x: 0, z: 0 }); t.id = r.id; t.x = r.pose.x; t.z = r.pose.z; n++;
+    }
+    this.aimTargets.length = n;
+    const yaw = this.d.aimYaw();
+    const res = resolveShot(me.x, me.z, yaw, w, this.aimTargets);
+    const hit = res.hit ? this.d.remotes.map.get(res.hit) : undefined;
+    if (hit) this.aimV.set(hit.pose.x, 1.25, hit.pose.z);
+    else { const d = Math.min(res.dist, 30); this.aimV.set(me.x + Math.sin(yaw) * d, 1.25, me.z + Math.cos(yaw) * d); }
+    this.aimV.project(this.d.camera);
+    if (this.aimV.z > 1 || this.aimV.z < -1) { a.visible = false; this.aimDot.hidden = true; return; }
+    a.x = (this.aimV.x * 0.5 + 0.5) * this.d.canvas.clientWidth;
+    a.y = (-this.aimV.y * 0.5 + 0.5) * this.d.canvas.clientHeight;
+    a.locked = !!hit; a.target = hit ? hit.id : ''; a.visible = true;
+    this.aimDot.hidden = false;
+    this.aimDot.style.transform = `translate(${a.x.toFixed(1)}px, ${a.y.toFixed(1)}px)`;
+    this.aimDot.classList.toggle('lock', a.locked);
+  }
+
   /** Number of tracers currently on screen (test hook). */
   get activeTracers() { return this.bullets.activeBullets; }
   get fx() { return this.bullets; }
 }
 
 const article = (w: string) => (/^[aeiou]/i.test(w) ? `an ${w}` : `a ${w}`);
+
 
 
