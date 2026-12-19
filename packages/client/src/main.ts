@@ -22,10 +22,13 @@ import { loadSettings, saveSettings, Settings } from './settings';
 import { renderHelp } from './help';
 import { getAudioContext } from './audioCtx';
 import { Combat } from './combat';
+import { setupScreenGate } from './screenGate';
 import * as THREE from 'three';
 
 const { profile, isNew } = loadProfile();
 const hud = new Hud();
+// phones must play full screen and in landscape (the Hud marks touch screens with body.touch)
+const screenGate = setupScreenGate(document.body.classList.contains('touch'), () => { void getAudioContext().resume(); });
 const world = createWorld(document.getElementById('scene') as HTMLCanvasElement);
 const cam = new ChaseCamera();
 const minimap = new Minimap(hud.minimap);
@@ -263,6 +266,7 @@ net.start();
   audioState: () => getAudioContext().state,
   /** visible thin flat meshes lying on the ground near the player (the old aim line), for tests */
   groundLines: () => world.scene.children.filter((o) => (o as THREE.Mesh).isMesh && o.visible && (o as THREE.Mesh).geometry?.type === 'PlaneGeometry' && Math.abs(o.position.x - me.x) < 1 && Math.abs(o.position.z - me.z) < 1).length,
+  get gate() { return screenGate.state; },
   get bumps() { return bumps; },
   horn: { get heard() { return hornsHeard; }, get played() { return hornsPlayed; }, press: () => doHorn() }, settings,
   get raceTarget() { return minimap.marker; },
@@ -273,6 +277,7 @@ net.start();
   combat: { get me() { return { ...combat.mine }; }, fire: () => combat.fire(performance.now()), weapon: (w: string) => combat.setWeapon(w as never), get shots() { return combat.shotsSent; }, get hits() { return combat.hitsLanded; }, get tracers() { return combat.activeTracers; }, get fx() { return combat.fx; }, get aim() { return { ...combat.aim }; }, get held() { return myModel.weaponKind; }, get down() { return myModel.isDown; } },
   teleport(x: number, z: number, ry?: number) { me.x = x; me.z = z; me.speed = 0; if (ry !== undefined) { me.ry = ry; cam.yaw = ry; } },
 };
+
 
 
 

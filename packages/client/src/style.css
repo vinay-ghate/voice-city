@@ -168,3 +168,22 @@ body.touch #panel { top: auto; bottom: 8px; left: 8px; right: 8px; width: auto; 
 #aimDot { position: absolute; left: 0; top: 0; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: rgba(247, 243, 234, 0.95); border: 2px solid var(--ink); pointer-events: none; transition: width .1s, height .1s, margin .1s, background .1s; z-index: 4; }
 #aimDot[hidden] { display: none; }
 #aimDot.lock { width: 16px; height: 16px; margin: -8px 0 0 -8px; background: rgba(199, 154, 143, 0.35); border-color: #b5857a; box-shadow: 0 0 0 3px rgba(247, 243, 234, 0.6); }
+/* ---------- phones: full screen and landscape only ---------- */
+#gate { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: rgba(221, 229, 230, 0.97); pointer-events: auto; }
+#gate[hidden], .gate-card[hidden], #gateIosTip[hidden] { display: none; }
+.gate-card { display: grid; gap: 10px; justify-items: center; text-align: center; padding: 24px; max-width: 320px; }
+.gate-card b { font-size: 22px; } .gate-card span, .gate-card small { color: var(--muted); }
+#gateButton { font-size: 18px; font-weight: 600; padding: 14px 28px; border-radius: 14px; background: var(--sage-soft); border: 2px solid var(--sage); }
+.phone-icon { width: 46px; height: 76px; border: 3px solid var(--ink); border-radius: 10px; animation: turn 2.2s ease-in-out infinite; }
+@keyframes turn { 0%, 30% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
+@media (prefers-reduced-motion: reduce) { .phone-icon { animation: none; transform: rotate(-90deg); } }
+/* very short screens (small phones held sideways): tighter right-hand controls so nothing overlaps */
+@media (max-height: 380px) {
+  body.touch #minimap { top: 52px; width: 80px; height: 80px; }
+  body.touch #btnFire { width: 80px; height: 80px; bottom: calc(14px + env(safe-area-inset-bottom)); }
+  body.touch #touchPad { bottom: calc(102px + env(safe-area-inset-bottom)); gap: 8px; }
+  body.touch #touchPad button { width: 48px; height: 48px; font-size: 11px; }
+  body.touch #joystick { width: 118px; height: 118px; bottom: calc(12px + env(safe-area-inset-bottom)); }
+  body.touch #killfeed .feed-row:nth-child(n+2) { display: none; }
+}
+

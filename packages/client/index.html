@@ -5,6 +5,10 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
   <meta name="theme-color" content="#dde5e6">
   <title>Voice City</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='4' fill='%238aa28f'/%3E%3C/svg%3E">
 </head>
 <body>
@@ -32,6 +36,19 @@
     <aside id="panel" hidden><header><h2 id="panelTitle"></h2><button id="panelClose" aria-label="Close">Close</button></header><div id="panelBody"></div></aside>
     <div id="toast" role="status" aria-live="polite"></div>
     <div id="status" class="status" hidden></div>    <div id="gamechip" class="status" hidden></div>
+    <div id="gate" hidden>
+      <div id="gateTap" class="gate-card" hidden>
+        <b>Voice City</b>
+        <span>Plays in full screen, with your phone sideways.</span>
+        <button id="gateButton" type="button">Tap to play</button>
+      </div>
+      <div id="gateRotate" class="gate-card" hidden>
+        <div class="phone-icon" aria-hidden="true"></div>
+        <b>Turn your phone sideways</b>
+        <span>Voice City plays in landscape.</span>
+        <small id="gateIosTip" hidden>Tip: Share, then Add to Home Screen, to play in full screen.</small>
+      </div>
+    </div>
   </div>
   <script type="module" src="/src/main.ts"></script>
 </body>

@@ -1,4 +1,5 @@
 import { test, expect, devices, Page } from '@playwright/test';
+import { fakeScreen, passGate } from './phone';
 
 type Box = { name: string; x: number; y: number; width: number; height: number };
 
@@ -17,12 +18,15 @@ async function controls(page: Page): Promise<Box[]> {
 const overlap = (a: Box, b: Box) => a.x < b.x + b.width - 1 && b.x < a.x + a.width - 1 && a.y < b.y + b.height - 1 && b.y < a.y + a.height - 1;
 
 async function ready(page: Page) {
+  await fakeScreen(page);
   await page.addInitScript(() => localStorage.setItem('vc.profile.v1', JSON.stringify({ avatar: { name: 'Phone Tester', age: 25, gender: 'female' }, vehicle: 'walk' })));
   await page.goto('/');
   await page.waitForFunction(() => (window as any).__vc?.online && (window as any).__vc.id);
+  await passGate(page);                                         // phones play full screen, sideways
 }
 
-for (const [label, device] of [['portrait', devices['Pixel 7']], ['landscape', devices['Pixel 7 landscape']]] as const) {
+// phones play in landscape only (portrait shows the rotate screen, see fullscreen.spec.ts)
+for (const [label, device] of [['landscape', devices['Pixel 7 landscape']], ['small landscape', devices['iPhone SE landscape']]] as const) {
   test.describe(`phone ${label}`, () => {
     const { defaultBrowserType: _ignored, ...phone } = device;   // all tests run in Chromium; keep size, touch and mobile settings
     test.use(phone);
@@ -93,4 +97,5 @@ for (const [label, device] of [['portrait', devices['Pixel 7']], ['landscape', d
     });
   });
 }
+
 

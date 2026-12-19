@@ -1,0 +1,12 @@
+{
+  "name": "Voice City",
+  "short_name": "Voice City",
+  "description": "A small 3D town in the browser with proximity voice, vehicles and games.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#dde5e6",
+  "theme_color": "#dde5e6",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}
