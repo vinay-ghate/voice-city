@@ -12,6 +12,7 @@ import { Minimap } from './minimap';
 import { renderPeople } from './people';
 import { VoiceManager } from './voice';
 import { DROP_RADIUS } from './voicePlan';
+import { voiceModeFor } from '@vc/shared';
 import { gameChip, myGame, renderGames } from './games';
 import { nextCheckpoint } from './moreGames';
 import { addTownDetail } from './town';
@@ -54,11 +55,11 @@ const chat = new Chat(hud, () => selfId, muted, (text) => net.send({ t: 'chat', 
 hud.on('btnChat', () => chat.toggle());
 hud.on('btnHelp', () => hud.togglePanel('help', 'Help and settings', (b) => renderHelp(b, settings, applySettings, { voiceReport, testSound: () => { void getAudioContext().resume(); playHorn('car', 0.5); } })));
 window.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement)) { e.preventDefault(); chat.open(); } });
-const voice = new VoiceManager({
+const voice: VoiceManager = new VoiceManager({
   send: (to, data) => net.send({ t: 'signal', to, data }),
   selfId: () => selfId,
   ice: () => ice,
-  allow: (id) => { const r = remotes.map.get(id); return !!r && !r.bot && Math.hypot(r.pose.x - me.x, r.pose.z - me.z) <= DROP_RADIUS; },
+  allow: (id): boolean => { const r = remotes.map.get(id); return !!r && !r.bot && (voice.mode === 'room' || Math.hypot(r.pose.x - me.x, r.pose.z - me.z) <= DROP_RADIUS); },
 });
 let ice: IceServer[] = [];
 let games: GameView[] = [];
@@ -123,7 +124,7 @@ hud.on('btnGames', () => (hud.panelId === 'games' ? hud.closePanel() : gamesPane
 const rooms = new RoomControl(document.getElementById('btnRoom')!, (room) => net.send({ t: 'join', avatar: profile.avatar, room }));
 const roomsPanel = () => hud.openPanel('rooms', 'Rooms', (b) => rooms.render(b, (t) => hud.toast(t, 3500)));
 hud.on('btnRoom', () => (hud.panelId === 'rooms' ? hud.closePanel() : roomsPanel()));
-const ROOM_TOAST = { public: 'You are in the public city', private: 'Private room {code}. Share the code or the invite link (Rooms button).', practice: 'Practice: bots hunt you and get tougher every 40 s. The ring around the fountain is safe.' };
+const ROOM_TOAST = { public: 'You are in the public city', private: 'Private room {code}: everyone here hears each other. Share the code or the invite link (Rooms button).', practice: 'Practice: bots hunt you. Every 10 knock-outs they get tougher. The ring around the fountain is safe.' };
 
 function onMsg(m: ServerMsg) {
   const now = performance.now();
@@ -132,6 +133,7 @@ function onMsg(m: ServerMsg) {
     case 'welcome':
       selfId = m.id; ice = m.ice; games = m.games; chat.reset(m.chat);
       remotes.clear();
+      voice.mode = voiceModeFor(m.room.kind); minimap.voiceCircle = voice.mode === 'near';
       if (rooms.arrived(m.room)) { voice.closeAll(); muted.clear(); hud.toast(ROOM_TOAST[m.room.kind].replace('{code}', m.room.code ?? ''), 4500); }
       if (hud.panelId === 'rooms') roomsPanel();
       gamesChanged();
@@ -156,8 +158,8 @@ function onMsg(m: ServerMsg) {
     case 'games': games = m.list; gamesChanged(); break;
     case 'game': games = [...games.filter((g) => g.id !== m.game.id), m.game]; gamesChanged(); break;
     case 'practice':
-      rooms.setPractice(m.level, m.bots, m.nextIn);
-      if (m.level > 1) hud.toast(`Level ${m.level}: ${m.bots} bots, faster and sharper`, 3500);
+      if (m.level > (rooms.practice?.level ?? 1)) hud.toast(`Level ${m.level}: ${m.bots} bots, faster and sharper`, 3500);
+      rooms.setPractice(m.level, m.bots, m.kills, m.next);
       if (hud.panelId === 'rooms') roomsPanel();
       break;
     case 'error': hud.toast(m.msg); if (rooms.pending) { rooms.failed(); if (hud.panelId === 'rooms') roomsPanel(); } break;
@@ -273,7 +275,7 @@ net.start();
 (window as unknown as { __vc: unknown }).__vc = {
   me, colliders: COLLIDERS, setYaw(y: number) { cam.yaw = y; }, get yaw() { return cam.yaw; }, get zoom() { return cam.dist; },
   get vehicle() { return profile.vehicle; }, get avatar() { return profile.avatar; },
-  voice: { info: () => voice.info(), received: (id: string) => voice.received(id), get micOn() { return voice.micOn; } },
+  voice: { get mode() { return voice.mode; }, info: () => voice.info(), received: (id: string) => voice.received(id), get micOn() { return voice.micOn; } },
   mute(id: string, on: boolean) { if (on) muted.add(id); else muted.delete(id); },
   chat: { get messages() { return chat.messages.map((x) => ({ name: x.name, text: x.text })); }, get unread() { return chat.unreadCount; } },
   audioState: () => getAudioContext().state,
@@ -285,7 +287,7 @@ net.start();
   get raceTarget() { return minimap.marker; },
   town: { windows: town.windows, doors: town.doors, signs: () => town.visibleSigns(), get inside() { return town.inside; }, get hiddenWindows() { return town.hiddenWindows; } },
   animals: { count: animals.list.length, kinds: [...new Set(animals.list.map((a) => a.kind))], get played() { return animals.played; }, get last() { return animals.lastCall; }, call: (i: number) => animals.call(i, me.x, me.z, Date.now()), pose: (i: number) => animalPose(animals.list[i], Date.now() / 1000) },
-  practice: () => (rooms.practice ? { level: rooms.practice.level, bots: rooms.practice.bots } : null),
+  practice: () => (rooms.practice ? { ...rooms.practice } : null),
   room: { get current() { return rooms.current; }, get link() { return rooms.inviteLink(); }, go: (c: Parameters<RoomControl['go']>[0]) => rooms.go(c) },
   get id() { return selfId; }, get minimapCount() { return minimap.drawn; }, get online() { return net.status === 'online'; }, get ice() { return ice; }, get games() { return games; },
   players: () => [...remotes.map.values()].map((r) => ({ id: r.id, bot: r.bot, name: r.avatar.name, age: r.avatar.age, gender: r.avatar.gender, x: r.pose.x, z: r.pose.z, v: r.v, hp: r.c.hp, alive: r.c.alive, kills: r.c.kills, deaths: r.c.deaths, w: r.c.w, down: r.model.isDown, held: r.model.weaponKind })),

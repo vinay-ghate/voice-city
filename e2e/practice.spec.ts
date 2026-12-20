@@ -1,6 +1,6 @@
 import { test, expect, Page } from '@playwright/test';
 
-// playwright.config.ts sets VC_PRACTICE_LEVEL_MS=8000, so each practice level lasts 8 s here (40 s for real).
+// playwright.config.ts sets VC_PRACTICE_KILLS_PER_LEVEL=1, so every knock-out is a new level here (10 for real).
 const vc = (p: Page, fn: string) => p.evaluate(fn);
 const bots = (p: Page) => p.evaluate(() => (window as any).__vc.players().filter((x: any) => x.bot));
 const people = (p: Page) => p.evaluate(() => (window as any).__vc.players().filter((x: any) => !x.bot));
@@ -11,7 +11,7 @@ async function ready(page: Page, name: string) {
   await page.waitForFunction(() => (window as any).__vc?.online && (window as any).__vc.id);
 }
 
-test('practice: bots spawn, hunt and hurt you, get harder over time, can be knocked out, and stay out of the public city', async ({ page, browser }) => {
+test('practice: bots spawn, hunt and hurt you, can be knocked out, get harder with your knock-outs, and stay out of the public city', async ({ page, browser }) => {
   test.slow();
   const t = Math.random().toString(36).slice(2, 7);
   await ready(page, `Learner ${t}`);
@@ -41,15 +41,12 @@ test('practice: bots spawn, hunt and hurt you, get harder over time, can be knoc
   const d0 = Math.min(...start.map((b: any) => Math.hypot(b.x + 20, b.z + 60)));
   await expect.poll(nearest, { timeout: 30000 }).toBeLessThan(d0 - 5);
   await expect.poll(() => vc(page, '__vc.combat.me.hp < 100 || __vc.combat.me.deaths > 0'), { timeout: 40000 }).toBe(true);
-
   await page.screenshot({ path: 'test-results/practice.png' });
 
-  // it gets harder: level 2 after 8 s, level 3 (three bots) after 16 s
-  await expect.poll(() => vc(page, '__vc.practice()?.level ?? 0'), { timeout: 30000 }).toBeGreaterThanOrEqual(3);
-  await expect.poll(async () => (await bots(page)).length, { timeout: 10000 }).toBeGreaterThanOrEqual(3);
-  await expect(page.locator('#btnRoom')).toHaveText(/Practice L[3-9]/);
+  // time alone does not make it harder
+  expect(await vc(page, '__vc.practice().level')).toBe(1);
 
-  // knock a bot out: stand next to one, face it, and fire the shotgun
+  // knock bots out: stand next to one, face it, and fire the shotgun
   await page.evaluate(() => (window as any).__vc.combat.weapon('shotgun'));
   await expect.poll(async () => {
     await page.evaluate(() => {
@@ -63,13 +60,21 @@ test('practice: bots spawn, hunt and hurt you, get harder over time, can be knoc
     await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
     await page.evaluate(() => (window as any).__vc.combat.fire());
     return page.evaluate(() => (window as any).__vc.combat.me.kills);
-  }, { timeout: 60000, intervals: [250] }).toBeGreaterThan(0);
+  }, { timeout: 90000, intervals: [250] }).toBeGreaterThanOrEqual(2);
+
+  // two knock-outs = level 3 here: three bots, and the button and the panel show it
+  await expect.poll(() => vc(page, '__vc.practice()?.level ?? 0'), { timeout: 10000 }).toBe(3);
+  expect(await vc(page, '__vc.practice().kills')).toBe(2);
+  await expect.poll(async () => (await bots(page)).length, { timeout: 10000 }).toBe(3);
+  await expect(page.locator('#btnRoom')).toHaveText('Practice L3');
+  await page.locator('#btnRoom').click();
+  await expect(page.locator('#practice-level')).toHaveText('3 of 10');
+  await expect(page.locator('#practice-box')).toContainText('1 more knock-out to level 4');
 
   // the public city never saw a bot
   expect((await other.evaluate(() => (window as any).__vc.players())).filter((x: any) => x.bot || /^Bot /.test(x.name))).toEqual([]);
 
   // back to the public city: bots are gone
-  await page.locator('#btnRoom').click();
   await page.locator('#room-public').click();
   await expect.poll(() => vc(page, '__vc.room.current.kind')).toBe('public');
   await expect.poll(async () => (await bots(page)).length).toBe(0);

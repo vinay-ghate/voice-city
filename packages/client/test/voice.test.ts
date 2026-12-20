@@ -46,3 +46,11 @@ describe('stuck connections', () => {
     expect(isStuck('connected', ICE_TIMEOUT_MS * 10)).toBe(false);
   });
 });
+
+describe('voice in a private room', () => {
+  it('connects to everyone in the room however far, and drops only people who left', () => {
+    const others = [{ id: 'a', x: 5, z: 0 }, { id: 'b', x: 180, z: 150 }];
+    expect(planPeers(me, others, new Set(), Infinity, Infinity)).toEqual({ connect: ['a', 'b'], drop: [] });
+    expect(planPeers(me, others, new Set(['a', 'b', 'gone']), Infinity, Infinity)).toEqual({ connect: [], drop: ['gone'] });
+  });
+});

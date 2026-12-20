@@ -1,7 +1,7 @@
 import {
   CHAT_HISTORY, ChatMsg, IceServer, MAX_HP, PlayerInfo, PlayerState, RESPAWN_MS, SPAWN_PROTECT_MS, ServerMsg, SnapRow, Target, WEAPONS,
   GameView, RoomInfo, inSafeZone, parseClientMsg, randomSpawn, regen, resolveShot, uniqueName,
-  BotMemory, NOUNS, PRACTICE_LEVEL_MS, PRACTICE_MAX_LEVEL, PracticeSpec, botSpawn, botThink, botVehicle, newBotMemory, practiceLevel, practiceSpec, randomAvatar, stepMovement,
+  BotMemory, NOUNS, PRACTICE_KILLS_PER_LEVEL, killsForNextLevel, PracticeSpec, botSpawn, botThink, botVehicle, newBotMemory, practiceLevel, practiceSpec, randomAvatar, stepMovement,
 } from '@vc/shared';
 import { GameManager } from './games';
 
@@ -23,8 +23,8 @@ export interface Conn {
   /** set for practice bots: what the bot remembers between ticks */
   bot?: BotMemory;
 }
-/** practice: run bots that hunt the players; levelMs = how long each level lasts (tests make it short) */
-export interface HubOptions { practice?: { levelMs?: number }; room?: RoomInfo; ice?: IceServer[]; rng?: () => number; now?: () => number; idGen?: () => string; dice?: () => number }
+/** practice: run bots that hunt the players; killsPerLevel = knock-outs per level (tests make it small) */
+export interface HubOptions { practice?: { killsPerLevel?: number }; room?: RoomInfo; ice?: IceServer[]; rng?: () => number; now?: () => number; idGen?: () => string; dice?: () => number }
 
 const CHAT_GAP_MS = 600;
 const HORN_GAP_MS = 400;
@@ -43,11 +43,11 @@ export class Hub {
   private chat: ChatMsg[] = [];
   private chatSeq = 0;
   private seq = 0;
-  private practice: { levelMs: number; startAt: number | null; level: number } | null;
+  private practice: { killsPerLevel: number; level: number } | null;
 
   constructor(o: HubOptions = {}) {
     this.room = o.room ?? { kind: 'public' };
-    this.practice = o.practice ? { levelMs: o.practice.levelMs ?? PRACTICE_LEVEL_MS, startAt: null, level: 0 } : null;
+    this.practice = o.practice ? { killsPerLevel: o.practice.killsPerLevel ?? PRACTICE_KILLS_PER_LEVEL, level: 0 } : null;
     this.ice = o.ice ?? [{ urls: 'stun:stun.l.google.com:19302' }];
     this.rng = o.rng ?? Math.random;
     this.now = o.now ?? Date.now;
@@ -179,6 +179,10 @@ export class Hub {
     target.respawnAt = this.now() + RESPAWN_MS;
     a.c.kills += 1; a.c.streak += 1;
     this.broadcast({ t: 'kill', killer: attacker.id, victim: target.id, w: a.c.w, streak: a.c.streak });
+    if (this.practice && !attacker.bot) {                     // progress toward the next level (and the level itself)
+      this.practice.level = practiceLevel(this.humanKills(), this.practice.killsPerLevel);
+      this.broadcast(this.practiceMsg());
+    }
   }
 
   disconnect(c: Conn): void {
@@ -231,8 +235,14 @@ export class Hub {
 
   private practiceMsg(): ServerMsg {
     const pr = this.practice!, level = Math.max(1, pr.level);
-    const nextIn = level >= PRACTICE_MAX_LEVEL || pr.startAt === null ? 0 : Math.max(0, pr.startAt + level * pr.levelMs - this.now());
-    return { t: 'practice', level, bots: practiceSpec(level).bots, nextIn };
+    return { t: 'practice', level, bots: practiceSpec(level).bots, kills: this.humanKills(), next: killsForNextLevel(level, pr.killsPerLevel) };
+  }
+
+  /** Knock-outs by the people in the room (practice is one person, so this is theirs). */
+  private humanKills(): number {
+    let k = 0;
+    for (const o of this.conns.values()) if (o.player && !o.bot) k = Math.max(k, o.player.c.kills);
+    return k;
   }
 
   private nearestHuman(x: number, z: number): { x: number; z: number; alive: boolean } | null {
@@ -269,13 +279,12 @@ export class Hub {
     this.broadcast({ t: 'joined', player: c.player });
   }
 
-  /** Level up over time, keep enough bots out, and let each bot think, move and shoot. */
+  /** Level up with your knock-outs, keep enough bots out, and let each bot think, move and shoot. */
   private practiceTick(dt: number) {
     const pr = this.practice!;
     if (this.playerCount === 0) return;
     const now = this.now();
-    pr.startAt ??= now;
-    const level = practiceLevel(now - pr.startAt, pr.levelMs);
+    const level = practiceLevel(this.humanKills(), pr.killsPerLevel);
     if (level !== pr.level) { pr.level = level; if (level > 1 || dt > 0) this.broadcast(this.practiceMsg()); }
     const spec = practiceSpec(level);
     let bots = this.botCount;

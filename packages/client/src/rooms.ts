@@ -12,7 +12,7 @@ export class RoomControl {
   /** set while a switch is on its way to the server */
   pending: RoomChoice['k'] | null = null;
   /** practice level, from the server */
-  practice: { level: number; bots: number; nextAt: number } | null = null;
+  practice: { level: number; bots: number; kills: number; next: number } | null = null;
 
   constructor(private button: HTMLElement, private ask: (c: RoomChoice) => void) {
     const code = normalizeRoomCode(new URLSearchParams(location.search).get('room') ?? '');
@@ -37,8 +37,8 @@ export class RoomControl {
   /** the server refused (wrong code, full room): stop waiting */
   failed() { this.pending = null; }
 
-  setPractice(level: number, bots: number, nextIn: number) {
-    this.practice = { level, bots, nextAt: nextIn > 0 ? performance.now() + nextIn : 0 };
+  setPractice(level: number, bots: number, kills: number, next: number) {
+    this.practice = { level, bots, kills, next };
     this.paint();
   }
 
@@ -65,7 +65,7 @@ export class RoomControl {
     const r = this.current;
     const here = r.kind === 'public' ? 'You are in the public city. Everyone can join it.'
       : r.kind === 'private' ? 'You are in a private room. Only people with the code can come in.'
-        : 'You are practising against bots on your own. They get tougher every 40 seconds. The ring around the fountain is safe.';
+        : 'You are practising against bots on your own. Every 10 bots you knock out, they get tougher. The ring around the fountain is safe.';
     body.append(el('p', { class: 'muted', id: 'room-here' }, here));
     if (r.kind === 'private' && r.code) {
       const copy = el('button', { type: 'button', id: 'room-copy' }, 'Copy invite link');
@@ -77,7 +77,7 @@ export class RoomControl {
     }
     if (r.kind === 'practice' && this.practice) {
       const p = this.practice;
-      const next = p.nextAt ? `next level in ${Math.max(0, Math.round((p.nextAt - performance.now()) / 1000))} s` : 'top level';
+      const next = p.next ? `${p.next - p.kills} more knock-out${p.next - p.kills === 1 ? '' : 's'} to level ${p.level + 1}` : 'top level';
       body.append(el('div', { class: 'room-code-box', id: 'practice-box' },
         el('small', { class: 'muted' }, 'Level'), el('b', { id: 'practice-level' }, `${p.level} of ${PRACTICE_MAX_LEVEL}`),
         el('small', { class: 'muted' }, `${p.bots} bots \u00b7 ${next}`)));
@@ -92,7 +92,7 @@ export class RoomControl {
       el('div', { class: 'list' },
         el('div', { class: 'item' }, el('span', {}, 'Public city', el('br'), el('small', {}, 'Everyone can join')), btn('room-public', r.kind === 'public' ? 'Here' : 'Go', { k: 'public' }, r.kind === 'public')),
         el('div', { class: 'item' }, el('span', {}, 'New private room', el('br'), el('small', {}, 'You get a code to share')), btn('room-create', 'Create', { k: 'create' })),
-        el('div', { class: 'item' }, el('span', {}, 'Practice with bots', el('br'), el('small', {}, 'Just you. Bots get tougher every 40 s')), btn('room-practice', r.kind === 'practice' ? 'Restart' : 'Start', { k: 'practice' }))),
+        el('div', { class: 'item' }, el('span', {}, 'Practice with bots', el('br'), el('small', {}, 'Just you. Bots get tougher every 10 knock-outs')), btn('room-practice', r.kind === 'practice' ? 'Restart' : 'Start', { k: 'practice' }))),
     );
     const input = el('input', { type: 'text', id: 'room-code-input', placeholder: 'Code, e.g. K7QM2', maxLength: 7, autocomplete: 'off', spellcheck: false });
     input.setAttribute('autocapitalize', 'characters');

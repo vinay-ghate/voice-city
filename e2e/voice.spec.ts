@@ -108,3 +108,29 @@ test('voice status is visible in the people list and in the help voice check', a
   await expect(a.locator('#panel .item')).toContainText('voice on', { timeout: 20000 });
   await close(a, b);
 });
+
+test('in a private room everyone hears everyone at full volume, however far apart; back in the public city it is by distance again', async ({ browser }) => {
+  const a = await player(browser, 'Room Alice'), b = await player(browser, 'Room Bob');
+  expect(await a.evaluate(() => (window as any).__vc.voice.mode)).toBe('near');
+  await a.evaluate(() => (window as any).__vc.room.go({ k: 'create' }));
+  await expect.poll(() => a.evaluate(() => (window as any).__vc.room.current.kind)).toBe('private');
+  const code = await a.evaluate(() => (window as any).__vc.room.current.code);
+  await b.evaluate((c) => (window as any).__vc.room.go({ k: 'code', code: c }), code);
+  await expect.poll(() => b.evaluate(() => (window as any).__vc.room.current.code)).toBe(code);
+  expect(await a.evaluate(() => (window as any).__vc.voice.mode)).toBe('room');
+  expect(await b.evaluate(() => (window as any).__vc.voice.mode)).toBe('room');
+  const bId = await id(b);
+  await place(a, -80, -80); await place(b, 80, 80);              // about 226 units apart, far beyond proximity voice
+  await b.click('#btnMic');
+  await expect.poll(async () => (await info(a)).find((p: any) => p.id === bId)?.state, { timeout: 25000 }).toBe('connected');
+  await expect.poll(async () => (await info(a)).find((p: any) => p.id === bId)?.gain, { timeout: 5000 }).toBe(1);
+  await expect.poll(() => a.evaluate((i) => (window as any).__vc.voice.received(i), bId), { timeout: 20000 }).toBeGreaterThan(500);
+  // both go back to the public city, still far apart: no voice connection there
+  await a.evaluate(() => (window as any).__vc.room.go({ k: 'public' }));
+  await b.evaluate(() => (window as any).__vc.room.go({ k: 'public' }));
+  await expect.poll(() => a.evaluate(() => (window as any).__vc.voice.mode)).toBe('near');
+  await expect.poll(() => b.evaluate(() => (window as any).__vc.room.current.kind)).toBe('public');
+  await place(a, -80, -80); await place(b, 80, 80);
+  await expect.poll(async () => (await info(a)).length, { timeout: 10000 }).toBe(0);
+  await close(a, b);
+});

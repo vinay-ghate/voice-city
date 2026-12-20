@@ -71,8 +71,8 @@ export type ServerMsg =
   | { t: 'games'; list: GameView[] }
   | { t: 'game'; game: GameView }
   | { t: 'gone'; id: string }
-  /** practice mode: current level (1-10), bots out at once, ms until the next level (0 at the top) */
-  | { t: 'practice'; level: number; bots: number; nextIn: number }
+  /** practice mode: current level (1-10), bots out at once, your knock-outs, knock-outs needed for the next level (0 at the top) */
+  | { t: 'practice'; level: number; bots: number; kills: number; next: number }
   | { t: 'error'; msg: string };
 
 const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);

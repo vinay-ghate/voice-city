@@ -32,19 +32,19 @@ browser <--- WebRTC audio, peer to peer (server only relays the signalling) --->
 | `world.ts` | City layout from a seed (roads, buildings, trees, fountain), collisions (`resolveCollisions`), spawn points, `buildingAt`. |
 | `movement.ts` | `stepDrive` (W goes where the character faces), `stepMovement` (camera-relative), `collideWithPlayers`. |
 | `interpolation.ts` | Smooths other players 110 ms behind real time. |
-| `voice.ts` | `voiceGain`: full volume within 2 units, fades to 0 at 20. |
+| `voice.ts` | `voiceGain`: full volume within 2 units, fades to 0 at 20. `VoiceMode`: `near` (public city, practice) or `room` (private rooms: everyone connected at full volume), `voiceModeFor`, `voiceGainIn`. |
 | `ludo.ts`, `tag.ts`, `boardgames.ts` | Game rules: Ludo, Tag, Tic-Tac-Toe, Connect Four, Snakes & Ladders, Race. |
 | `combat.ts` | Weapons (damage, rate, range, spread, fall-off), `resolveShot` (aim cone, range, walls), `regen`, safe zone, timings. |
 | `town.ts` | Indian-style shop names and the window, door and sign layout per building. |
 | `animals.ts` | Animals' paths and call times as functions of the clock. |
-| `bots.ts` | Practice mode: `practiceLevel` (one level per 40 s, up to 10), `practiceSpec` (bots out, speed, reaction time, aim error, fire rate, damage dealt and taken, weapons, side-stepping, backing off when hurt), `botThink` (one pure thinking step: wander, hunt, steer around buildings, keep weapon range, shoot only with line of sight), `botSpawn`. |
+| `bots.ts` | Practice mode: `practiceLevel` (one level per 10 of your knock-outs, up to 10), `killsForNextLevel`, `practiceSpec` (bots out, speed, reaction time, aim error, fire rate, damage dealt (30% of normal at level 1, 66% at 10) and taken, weapons, side-stepping, backing off when hurt), `botThink` (one pure thinking step: wander, hunt, steer around buildings, keep weapon range, shoot only with line of sight), `botSpawn`. |
 | `rooms.ts` | Room kinds (public, private, practice), 5-character codes (`makeRoomCode`, `normalizeRoomCode`), limits, `sanitizeRoomChoice`. |
 
 ## packages/server/src
 
 | File | Contents |
 |---|---|
-| `index.ts` | Reads `PORT`, `HOST`, `CLIENT_DIST`, `ICE_SERVERS`, `VC_TEST_DICE`, `VC_PRACTICE_LEVEL_MS` and starts the app. |
+| `index.ts` | Reads `PORT`, `HOST`, `CLIENT_DIST`, `ICE_SERVERS`, `VC_TEST_DICE`, `VC_PRACTICE_KILLS_PER_LEVEL` and starts the app. |
 | `app.ts` | One HTTP server: static client files (path traversal blocked, SPA fallback, cache headers), `GET /health`, WebSocket `/ws` with ping/pong. Ticks every room 15 times a second. |
 | `rooms.ts` | `Rooms`: one `Hub` per room. The public city always exists; private rooms are made on `create` and removed after 5 minutes empty (at most 300 rooms of 24 people). Practice rooms are one per player (at most 60) and go away with the player. `Session` routes one socket: its `join` picks the room (and later moves it), every other message goes to that room's hub. |
 | `hub.ts` | All players in one room. Rate limit per connection (token bucket), join with a unique name and random spawn, state and snapshots (changed players every tick, everyone every 2 s), avatar changes, chat (history of 50, one message per 600 ms), horn, voice signalling relay, combat (shots, damage, knock-outs, respawn, regeneration). In a practice room it also runs the bots: `Conn`s with a `bot` memory and no socket, topped up to the level's count, thinking and moving 15 times a second; their damage dealt and taken is scaled by the level. |

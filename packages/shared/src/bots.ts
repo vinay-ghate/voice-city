@@ -4,10 +4,11 @@ import { randomSpawn } from './world';
 import { wrapPi } from './movement';
 
 /**
- * Practice mode: bots that hunt you in a room of your own. They get harder as time passes: more of them, faster,
+ * Practice mode: bots that hunt you in a room of your own. They get harder with every 10 bots you knock out: more of them, faster,
  * quicker to react, better aim, stronger guns, and they take less damage.
  */
-export const PRACTICE_LEVEL_MS = 40_000;
+/** Knock out this many bots to reach the next level. */
+export const PRACTICE_KILLS_PER_LEVEL = 10;
 export const PRACTICE_MAX_LEVEL = 10;
 /** Most practice rooms at once (each runs its own bots on the server). */
 export const MAX_PRACTICE_ROOMS = 60;
@@ -36,9 +37,14 @@ export interface PracticeSpec {
   retreat: boolean;
 }
 
-/** Level 1 at the start, one more every PRACTICE_LEVEL_MS, up to PRACTICE_MAX_LEVEL. */
-export function practiceLevel(elapsedMs: number, levelMs = PRACTICE_LEVEL_MS): number {
-  return Math.max(1, Math.min(PRACTICE_MAX_LEVEL, 1 + Math.floor(Math.max(0, elapsedMs) / levelMs)));
+/** Level 1 at the start, one more per PRACTICE_KILLS_PER_LEVEL knock-outs, up to PRACTICE_MAX_LEVEL. */
+export function practiceLevel(kills: number, perLevel = PRACTICE_KILLS_PER_LEVEL): number {
+  return Math.max(1, Math.min(PRACTICE_MAX_LEVEL, 1 + Math.floor(Math.max(0, kills) / Math.max(1, perLevel))));
+}
+
+/** Total knock-outs needed for the next level, or 0 at the top level. */
+export function killsForNextLevel(level: number, perLevel = PRACTICE_KILLS_PER_LEVEL): number {
+  return level >= PRACTICE_MAX_LEVEL ? 0 : level * Math.max(1, perLevel);
 }
 
 export function practiceSpec(level: number): PracticeSpec {
@@ -55,7 +61,7 @@ export function practiceSpec(level: number): PracticeSpec {
     aimError: Math.round(Math.max(0.03, 0.3 - 0.03 * k) * 1000) / 1000,
     reactMs: Math.max(150, 900 - 80 * k),
     fireMul: Math.round(Math.max(1, 2.2 - 0.15 * k) * 100) / 100,
-    damageMul: Math.round((0.5 + 0.07 * k) * 100) / 100,
+    damageMul: Math.round((0.3 + 0.04 * k) * 100) / 100,   // bot bullets are weak: 30% of normal at level 1, 66% at 10
     armor: Math.round((1.2 - 0.06 * k) * 100) / 100,
     weapons,
     strafe: l >= 2,

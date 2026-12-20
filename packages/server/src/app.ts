@@ -10,12 +10,12 @@ const TYPES: Record<string, string> = {
   '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.map': 'application/json', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json',
 };
 
-export interface AppOptions { port?: number; host?: string; clientDist?: string; ice?: IceServer[]; tickHz?: number; dice?: () => number; practiceLevelMs?: number }
+export interface AppOptions { port?: number; host?: string; clientDist?: string; ice?: IceServer[]; tickHz?: number; dice?: () => number; practiceKillsPerLevel?: number }
 export interface App { port: number; rooms: Rooms; close: () => Promise<void> }
 
 export function startApp(o: AppOptions = {}): Promise<App> {
   const root = o.clientDist ? path.resolve(o.clientDist) : undefined;
-  const rooms = new Rooms({ ice: o.ice, dice: o.dice, practiceLevelMs: o.practiceLevelMs });
+  const rooms = new Rooms({ ice: o.ice, dice: o.dice, practiceKillsPerLevel: o.practiceKillsPerLevel });
   const started = Date.now();
 
   const server = http.createServer((req, res) => {

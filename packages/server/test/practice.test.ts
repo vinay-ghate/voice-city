@@ -3,10 +3,9 @@ import { MAX_HP, SPAWN_PROTECT_MS, WEAPONS, damageAt, inSafeZone, mulberry32, pr
 import { Hub } from '../src/hub';
 import { Rooms } from '../src/rooms';
 
-const LEVEL_MS = 10_000;
-function setup(seed = 1) {
+function setup(seed = 1, killsPerLevel = 10) {
   let clock = 100000;
-  const hub = new Hub({ rng: mulberry32(seed), now: () => clock, practice: { levelMs: LEVEL_MS }, room: { kind: 'practice' } });
+  const hub = new Hub({ rng: mulberry32(seed), now: () => clock, practice: { killsPerLevel }, room: { kind: 'practice' } });
   const msgs: ServerMsg[] = [];
   const c = hub.connect((m) => msgs.push(m));
   const send = (o: unknown) => hub.handle(c, JSON.stringify(o));
@@ -27,7 +26,7 @@ describe('practice mode', () => {
     expect(joined).toHaveLength(2);
     for (const p of joined) { expect(p.bot).toBe(true); expect(p.avatar.name).toMatch(/^Bot /); }
     expect(of('practice')[0]).toMatchObject({ level: 1, bots: 2 });
-    expect(of('practice')[0].nextIn).toBe(LEVEL_MS);
+    expect(of('practice')[0]).toMatchObject({ kills: 0, next: 10 });
   });
 
   it('bots spawn away from you, outside the safe zone, and come after you', () => {
@@ -82,16 +81,50 @@ describe('practice mode', () => {
     expect(hit.dmg).toBe(Math.max(1, Math.round(damageAt('shotgun', 3) * practiceSpec(1).armor)));
   });
 
-  it('difficulty rises over time: higher level, more bots, and a message each time', () => {
+  it('time alone does not raise the level; nobody can hurt you in the safe zone', () => {
     const { of, bots, run, send } = setup(5);
-    send({ t: 'state', state: { x: 2, z: 2, ry: 0, v: 'walk', s: 0 } });   // rest in the safe zone so nobody dies
-    run(LEVEL_MS * 4 + 500, () => send({ t: 'state', state: { x: 2, z: 2, ry: 0, v: 'walk', s: 0 } }));
-    const levels = of('practice').map((m) => m.level);
-    expect(levels).toEqual([1, 2, 3, 4, 5]);
-    expect(of('practice').at(-1)!.bots).toBe(practiceSpec(5).bots);
-    expect(bots()).toHaveLength(practiceSpec(5).bots);
-    // nobody can hurt you in the safe zone
+    const rest = () => send({ t: 'state', state: { x: 2, z: 2, ry: 0, v: 'walk', s: 0 } });
+    rest();
+    run(120_000, rest);
+    expect(of('practice').map((m) => m.level)).toEqual([1]);
+    expect(bots()).toHaveLength(practiceSpec(1).bots);
     expect(of('hp').filter((m) => m.dmg && m.by)).toHaveLength(0);
+  });
+
+  it('every 10 knock-outs is a new level with more bots; each knock-out reports progress', () => {
+    const { c, of, bots, run, send } = setup(8);
+    const heal = () => { c.player!.c.hp = 100; };          // this test is about levels, not about surviving
+    const kill = () => {
+      while (!bots().some((x) => x.player!.c.alive)) run(200, heal);
+      const b = bots().find((x) => x.player!.c.alive)!;
+      c.player!.state = { x: -20, z: -60, ry: 0, v: 'walk', s: 0 }; c.protectUntil = 0;
+      b.player!.state = { ...b.player!.state, x: -20, z: -57 }; b.player!.c.hp = 1; b.protectUntil = 0;
+      run(1700, heal);                                      // the sniper's fire rate
+      b.player!.state = { ...b.player!.state, x: -20, z: -57 }; b.player!.c.hp = 1;
+      send({ t: 'shoot', yaw: 0 });
+      expect(b.player!.c.alive).toBe(false);
+    };
+    send({ t: 'weapon', w: 'sniper' });
+    for (let i = 0; i < 9; i++) kill();
+    expect(c.player!.c.kills).toBe(9);
+    expect(of('practice').at(-1)).toMatchObject({ level: 1, kills: 9, next: 10 });
+    kill();
+    expect(of('practice').at(-1)).toMatchObject({ level: 2, kills: 10, next: 20 });
+    for (let i = 0; i < 10; i++) kill();
+    expect(of('practice').at(-1)).toMatchObject({ level: 3, kills: 20, next: 30 });
+    run(100);
+    expect(bots()).toHaveLength(practiceSpec(3).bots);
+  });
+
+  it('bot bullets are weak: a level 1 bot pistol does 30% of normal damage', () => {
+    const { c, send, of, bots, run } = setup(9);
+    const place = () => { c.player!.state = { x: -20, z: -60, ry: 0, v: 'walk', s: 0 }; };
+    const b = bots()[0];
+    send({ t: 'state', state: { x: -20, z: -60, ry: 0, v: 'walk', s: 0 } });
+    run(15000, () => { place(); b.player!.state = { ...b.player!.state, x: -20, z: -50 }; b.player!.c.w = 'pistol'; });
+    const hits = of('hp').filter((m) => m.id === c.id && m.by === b.id);
+    expect(hits.length).toBeGreaterThan(0);
+    for (const h of hits) expect(h.dmg).toBe(Math.max(1, Math.round(damageAt('pistol', 10) * 0.3)));
   });
 
   it('a knocked-out bot comes back after the respawn time, full health, away from you', () => {

@@ -15,12 +15,13 @@
 | Vehicles with different speeds; choice remembered | `e2e/avatar.spec.ts` vehicles; `shared/test/world.test.ts` |
 | Buildings block movement | `e2e/avatar.spec.ts`; `shared/test/world.test.ts` |
 | Everyone joins the same city, can see each other | `e2e/multiplayer.spec.ts` |
-| Practice mode: bots spawn away from you, hunt and shoot you, stay out of the safe zone and never shoot each other; the level rises over time with more, faster, sharper and tougher bots; bots can be knocked out and respawn; one practice room per player, gone when you leave | `e2e/practice.spec.ts` (levels last 8 s via `VC_PRACTICE_LEVEL_MS`), `server/test/practice.test.ts`, `shared/test/bots.test.ts` |
+| Practice mode: bots spawn away from you, hunt and shoot you, stay out of the safe zone and never shoot each other; the level rises every 10 knock-outs (not with time) with more, faster, sharper and tougher bots; bot bullets do 30-66% damage; bots can be knocked out and respawn; one practice room per player, gone when you leave | `e2e/practice.spec.ts` (one knock-out per level via `VC_PRACTICE_KILLS_PER_LEVEL`), `server/test/practice.test.ts`, `shared/test/bots.test.ts` |
 | Rooms: public city for all; create a private room with a code; join by code or invite link; only that room sees you, its chat stays inside; wrong code, full room, empty rooms removed | `e2e/rooms.spec.ts`, `server/test/rooms.test.ts`, `shared/test/rooms.test.ts` |
 | Players find each other by moving; movement, vehicle and renames sync | `e2e/multiplayer.spec.ts` |
 | Minimap shows nearby people only | `e2e/multiplayer.spec.ts`, `client/test/minimap.test.ts` |
 | Voice only for nearby people, quieter with distance, mic on/off | `e2e/voice.spec.ts` |
 | Mute a person | `e2e/voice.spec.ts` |
+| Private rooms: everyone hears everyone at full volume at any distance; public city stays proximity | `e2e/voice.spec.ts` (private room test), `client/test/voice.test.ts`, `shared/test/voice.test.ts` |
 | Tag, Ludo lobbies and play | `e2e/games.spec.ts`, `shared/test/games.test.ts`, `server/test/hub.test.ts` |
 | Tic-Tac-Toe, Connect Four, Snakes & Ladders, Race | `e2e/boardgames.spec.ts`, `shared/test/boardgames.test.ts` |
 | Vehicles bump into players and cannot overlap | `e2e/collisions-names.spec.ts`, `shared/test/collisions-names.test.ts` |

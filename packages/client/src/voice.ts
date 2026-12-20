@@ -1,4 +1,4 @@
-import { IceServer, voiceGain } from '@vc/shared';
+import { IceServer, VoiceMode, voiceGainIn } from '@vc/shared';
 import { getAudioContext } from './audioCtx';
 import { CONNECT_RADIUS, DROP_RADIUS, Located, isInitiator, isStuck, parseVoiceSignal, planPeers, VoiceSignal } from './voicePlan';
 
@@ -20,9 +20,11 @@ const SPEAK_LEVEL = 0.015;
 /** Can this browser change loudness through element.volume? (iOS Safari cannot.) */
 const VOLUME_WORKS = (() => { try { const a = new Audio(); a.volume = 0.5; return a.volume === 0.5; } catch { return false; } })();
 
-/** Proximity voice: audio peer connections only to nearby players, volume from distance. */
+/** Voice: in 'near' mode connections only to nearby players with volume from distance; in 'room' mode to everyone. */
 export class VoiceManager {
   micOn = false;
+  /** near = proximity voice; room = everyone in a private room hears everyone at full volume */
+  mode: VoiceMode = 'near';
   private peers = new Map<string, Peer>();
   private ctx?: AudioContext;
   private stream: MediaStream | null = null;
@@ -157,7 +159,8 @@ export class VoiceManager {
     for (const p of [...this.peers.values()]) {
       if (isStuck(p.pc.connectionState, now - p.createdAt)) { this.closePeer(p.id); this.cooldown.set(p.id, now + 500); }
     }
-    const plan = planPeers(me, others, new Set(this.peers.keys()));
+    const all = this.mode === 'room';
+    const plan = planPeers(me, others, new Set(this.peers.keys()), all ? Infinity : CONNECT_RADIUS, all ? Infinity : DROP_RADIUS);
     for (const id of plan.drop) this.closePeer(id);
     for (const id of plan.connect) {
       if ((this.cooldown.get(id) ?? 0) > now) continue;
@@ -166,7 +169,7 @@ export class VoiceManager {
     const pos = new Map(others.map((o) => [o.id, o]));
     for (const p of this.peers.values()) {
       const o = pos.get(p.id);
-      const g = !o || muted.has(p.id) ? 0 : voiceGain(Math.hypot(o.x - me.x, o.z - me.z));
+      const g = !o || muted.has(p.id) ? 0 : voiceGainIn(this.mode, Math.hypot(o.x - me.x, o.z - me.z));
       p.gainValue = g;
       if (p.el && p.el.paused && p.el.srcObject) { p.el.play().then(() => { p.blocked = false; }, () => { p.blocked = true; }); }   // autoplay can block the first play(): retry until it works
       if (p.gain) p.gain.gain.setTargetAtTime(g, this.audio().currentTime, 0.05);
