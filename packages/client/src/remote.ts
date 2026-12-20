@@ -4,6 +4,8 @@ import { PlayerModel } from './models';
 
 export interface Remote {
   id: string; avatar: AvatarConfig; model: PlayerModel; interp: Interpolator; pose: Pose; v: VehicleKind; c: CombatInfo;
+  /** a practice bot (no voice, no mute) */
+  bot: boolean;
 }
 
 /** Other players in the city: models, smoothing, and lookups. */
@@ -16,7 +18,7 @@ export class Remotes {
     const s = info.state;
     const r: Remote = {
       id: info.id, avatar: info.avatar, model: new PlayerModel(info.avatar, s.v), interp: new Interpolator(110),
-      pose: { x: s.x, z: s.z, ry: s.ry, s: s.s }, v: s.v, c: { ...info.c },
+      pose: { x: s.x, z: s.z, ry: s.ry, s: s.s }, v: s.v, c: { ...info.c }, bot: !!info.bot,
     };
     r.interp.push(now, r.pose);
     r.model.root.position.set(s.x, 0, s.z);

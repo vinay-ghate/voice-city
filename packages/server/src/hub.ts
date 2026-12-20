@@ -1,6 +1,7 @@
 import {
   CHAT_HISTORY, ChatMsg, IceServer, MAX_HP, PlayerInfo, PlayerState, RESPAWN_MS, SPAWN_PROTECT_MS, ServerMsg, SnapRow, Target, WEAPONS,
   GameView, RoomInfo, inSafeZone, parseClientMsg, randomSpawn, regen, resolveShot, uniqueName,
+  BotMemory, NOUNS, PRACTICE_LEVEL_MS, PRACTICE_MAX_LEVEL, PracticeSpec, botSpawn, botThink, botVehicle, newBotMemory, practiceLevel, practiceSpec, randomAvatar, stepMovement,
 } from '@vc/shared';
 import { GameManager } from './games';
 
@@ -19,8 +20,11 @@ export interface Conn {
   respawnAt: number;
   protectUntil: number;
   hpSent: number;
+  /** set for practice bots: what the bot remembers between ticks */
+  bot?: BotMemory;
 }
-export interface HubOptions { room?: RoomInfo; ice?: IceServer[]; rng?: () => number; now?: () => number; idGen?: () => string; dice?: () => number }
+/** practice: run bots that hunt the players; levelMs = how long each level lasts (tests make it short) */
+export interface HubOptions { practice?: { levelMs?: number }; room?: RoomInfo; ice?: IceServer[]; rng?: () => number; now?: () => number; idGen?: () => string; dice?: () => number }
 
 const CHAT_GAP_MS = 600;
 const HORN_GAP_MS = 400;
@@ -39,9 +43,11 @@ export class Hub {
   private chat: ChatMsg[] = [];
   private chatSeq = 0;
   private seq = 0;
+  private practice: { levelMs: number; startAt: number | null; level: number } | null;
 
   constructor(o: HubOptions = {}) {
     this.room = o.room ?? { kind: 'public' };
+    this.practice = o.practice ? { levelMs: o.practice.levelMs ?? PRACTICE_LEVEL_MS, startAt: null, level: 0 } : null;
     this.ice = o.ice ?? [{ urls: 'stun:stun.l.google.com:19302' }];
     this.rng = o.rng ?? Math.random;
     this.now = o.now ?? Date.now;
@@ -54,7 +60,8 @@ export class Hub {
     }, this.rng, o.dice);
   }
 
-  get playerCount(): number { return [...this.conns.values()].filter((c) => c.player).length; }
+  get playerCount(): number { return [...this.conns.values()].filter((c) => c.player && !c.bot).length; }
+  get botCount(): number { return [...this.conns.values()].filter((c) => c.bot).length; }
 
   connect(send: (msg: ServerMsg) => void): Conn {
     const c: Conn = {
@@ -95,6 +102,7 @@ export class Hub {
       c.protectUntil = this.now() + SPAWN_PROTECT_MS;
       c.send({ t: 'welcome', id: c.id, room: this.room, players: [...this.conns.values()].filter((x) => x.player).map((x) => x.player!), ice: this.ice, games: this.games.list(), chat: this.chat });
       this.broadcast({ t: 'joined', player: c.player }, c.id);
+      if (this.practice) { this.practiceTick(0); c.send(this.practiceMsg()); }
       return;
     }
     if (!c.player) return;
@@ -146,6 +154,7 @@ export class Hub {
     const targets: Target[] = [];
     for (const o of this.conns.values()) {
       if (o === c || !o.player || !o.player.c.alive || now < o.protectUntil) continue;
+      if (c.bot && o.bot) continue;                         // bots only hunt people
       if (inSafeZone(o.player.state.x, o.player.state.z)) continue;
       targets.push({ id: o.id, x: o.player.state.x, z: o.player.state.z });
     }
@@ -155,6 +164,11 @@ export class Hub {
   }
 
   private damage(target: Conn, attacker: Conn, dmg: number) {
+    if (this.practice) {                                      // bots hit harder and take less as the level rises
+      const spec = practiceSpec(this.practice.level);
+      if (attacker.bot) dmg = Math.max(1, Math.round(dmg * spec.damageMul));
+      if (target.bot) dmg = Math.max(1, Math.round(dmg * spec.armor));
+    }
     const t = target.player!, a = attacker.player!;
     t.c.hp = Math.max(0, t.c.hp - dmg);
     target.lastHit = this.now();
@@ -179,8 +193,9 @@ export class Hub {
       const p = c.player; if (!p) continue;
       if (!p.c.alive) {
         if (now < c.respawnAt) continue;
-        const sp = randomSpawn(this.rng);
+        const sp = c.bot ? botSpawn(this.rng, this.nearestHuman(p.state.x, p.state.z)) : randomSpawn(this.rng);
         p.state = { ...p.state, x: sp.x, z: sp.z, s: 0 };
+        if (c.bot) { c.bot = newBotMemory(sp.x, sp.z); this.armBot(c, practiceSpec(this.practice?.level ?? 1)); }
         p.c.alive = true; p.c.hp = MAX_HP; c.hpSent = MAX_HP; c.lastHit = -1e9;
         c.protectUntil = now + SPAWN_PROTECT_MS; c.dirty = true;
         this.broadcast({ t: 'respawn', id: c.id, x: round(sp.x), z: round(sp.z) });
@@ -198,6 +213,7 @@ export class Hub {
   /** Called ~15 times per second: send changed players, and a full keyframe every 2 seconds. */
   tick(dt: number): void {
     this.games.tick(dt);
+    if (this.practice) this.practiceTick(dt);
     this.combatTick(dt);
     this.keyAcc += dt;
     const key = this.keyAcc >= 2;
@@ -210,6 +226,72 @@ export class Hub {
       c.dirty = false;
     }
     if (rows.length) this.broadcast({ t: 'snap', p: rows });
+  }
+  // ---------- practice mode: bots ----------
+
+  private practiceMsg(): ServerMsg {
+    const pr = this.practice!, level = Math.max(1, pr.level);
+    const nextIn = level >= PRACTICE_MAX_LEVEL || pr.startAt === null ? 0 : Math.max(0, pr.startAt + level * pr.levelMs - this.now());
+    return { t: 'practice', level, bots: practiceSpec(level).bots, nextIn };
+  }
+
+  private nearestHuman(x: number, z: number): { x: number; z: number; alive: boolean } | null {
+    let best: Conn | null = null, bd = Infinity;
+    for (const o of this.conns.values()) {
+      if (!o.player || o.bot) continue;
+      const d = Math.hypot(o.player.state.x - x, o.player.state.z - z) + (o.player.c.alive ? 0 : 1000);
+      if (d < bd) { bd = d; best = o; }
+    }
+    return best ? { x: best.player!.state.x, z: best.player!.state.z, alive: best.player!.c.alive } : null;
+  }
+
+  /** Give a bot one of the weapons its level allows. */
+  private armBot(c: Conn, spec: PracticeSpec) {
+    const w = spec.weapons[Math.floor(this.rng() * spec.weapons.length) % spec.weapons.length];
+    if (c.player!.c.w === w) return;
+    c.player!.c.w = w;
+    this.broadcast({ t: 'weapon', id: c.id, w });
+  }
+
+  private addBot(spec: PracticeSpec) {
+    const c = this.connect(() => {});                       // bots get no messages
+    const sp = botSpawn(this.rng, this.nearestHuman(0, 0));
+    const taken = [...this.conns.values()].filter((x) => x.player).map((x) => x.player!.avatar.name);
+    const noun = NOUNS[Math.floor(this.rng() * NOUNS.length) % NOUNS.length];
+    c.bot = newBotMemory(sp.x, sp.z);
+    c.player = {
+      id: c.id, bot: true, avatar: { ...randomAvatar(this.rng), name: uniqueName(`Bot ${noun}`, taken) },
+      state: { x: sp.x, z: sp.z, ry: 0, v: 'walk', s: 0 },
+      c: { hp: MAX_HP, kills: 0, deaths: 0, streak: 0, w: 'pistol', alive: true },
+    };
+    c.protectUntil = this.now() + SPAWN_PROTECT_MS;
+    this.armBot(c, spec);
+    this.broadcast({ t: 'joined', player: c.player });
+  }
+
+  /** Level up over time, keep enough bots out, and let each bot think, move and shoot. */
+  private practiceTick(dt: number) {
+    const pr = this.practice!;
+    if (this.playerCount === 0) return;
+    const now = this.now();
+    pr.startAt ??= now;
+    const level = practiceLevel(now - pr.startAt, pr.levelMs);
+    if (level !== pr.level) { pr.level = level; if (level > 1 || dt > 0) this.broadcast(this.practiceMsg()); }
+    const spec = practiceSpec(level);
+    let bots = this.botCount;
+    while (bots < spec.bots) { this.addBot(spec); bots++; }
+    if (dt <= 0) return;
+    const move = botVehicle(spec);
+    for (const c of this.conns.values()) {
+      const mem = c.bot, p = c.player;
+      if (!mem || !p || !p.c.alive) continue;
+      const target = this.nearestHuman(p.state.x, p.state.z);
+      const d = botThink({ x: p.state.x, z: p.state.z, hp: p.c.hp, w: p.c.w }, mem, target, spec, now, this.rng);
+      const m = stepMovement({ x: p.state.x, z: p.state.z, ry: p.state.ry, speed: p.state.s }, d, move, dt);
+      p.state = { x: m.x, z: m.z, ry: d.face ? d.yaw : m.ry, v: 'walk', s: m.speed };
+      c.dirty = true;
+      if (d.shoot) this.shoot(c, d.yaw);
+    }
   }
 }
 const round = (n: number) => Math.round(n * 100) / 100;

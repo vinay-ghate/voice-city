@@ -58,7 +58,7 @@ const voice = new VoiceManager({
   send: (to, data) => net.send({ t: 'signal', to, data }),
   selfId: () => selfId,
   ice: () => ice,
-  allow: (id) => { const r = remotes.map.get(id); return !!r && Math.hypot(r.pose.x - me.x, r.pose.z - me.z) <= DROP_RADIUS; },
+  allow: (id) => { const r = remotes.map.get(id); return !!r && !r.bot && Math.hypot(r.pose.x - me.x, r.pose.z - me.z) <= DROP_RADIUS; },
 });
 let ice: IceServer[] = [];
 let games: GameView[] = [];
@@ -123,7 +123,7 @@ hud.on('btnGames', () => (hud.panelId === 'games' ? hud.closePanel() : gamesPane
 const rooms = new RoomControl(document.getElementById('btnRoom')!, (room) => net.send({ t: 'join', avatar: profile.avatar, room }));
 const roomsPanel = () => hud.openPanel('rooms', 'Rooms', (b) => rooms.render(b, (t) => hud.toast(t, 3500)));
 hud.on('btnRoom', () => (hud.panelId === 'rooms' ? hud.closePanel() : roomsPanel()));
-const ROOM_TOAST = { public: 'You are in the public city', private: 'Private room {code}. Share the code or the invite link (Rooms button).', practice: 'Practice' };
+const ROOM_TOAST = { public: 'You are in the public city', private: 'Private room {code}. Share the code or the invite link (Rooms button).', practice: 'Practice: bots hunt you and get tougher every 40 s. The ring around the fountain is safe.' };
 
 function onMsg(m: ServerMsg) {
   const now = performance.now();
@@ -155,6 +155,11 @@ function onMsg(m: ServerMsg) {
     case 'avatar': remotes.setAvatar(m.id, m.avatar); break;
     case 'games': games = m.list; gamesChanged(); break;
     case 'game': games = [...games.filter((g) => g.id !== m.game.id), m.game]; gamesChanged(); break;
+    case 'practice':
+      rooms.setPractice(m.level, m.bots, m.nextIn);
+      if (m.level > 1) hud.toast(`Level ${m.level}: ${m.bots} bots, faster and sharper`, 3500);
+      if (hud.panelId === 'rooms') roomsPanel();
+      break;
     case 'error': hud.toast(m.msg); if (rooms.pending) { rooms.failed(); if (hud.panelId === 'rooms') roomsPanel(); } break;
     default: break;
   }
@@ -257,7 +262,7 @@ function frame(now: number) {
   town.camera(world.camera.position.x, world.camera.position.y, world.camera.position.z);
   world.render();
   if (now - mapAt > 66) { mapAt = now; minimap.draw(me.x, me.z, cam.yaw, me.ry, remotes.map.values(), profile.avatar.top); }
-  if (now - voiceAt > 100) { voiceAt = now; voice.update(me, [...remotes.map.values()].map((r) => ({ id: r.id, x: r.pose.x, z: r.pose.z })), muted, now); }
+  if (now - voiceAt > 100) { voiceAt = now; voice.update(me, [...remotes.map.values()].filter((r) => !r.bot).map((r) => ({ id: r.id, x: r.pose.x, z: r.pose.z })), muted, now); }
   if (now - peopleAt > 1000) { peopleAt = now; if (hud.panelId === 'people') peoplePanel(); }
   requestAnimationFrame(frame);
 }
@@ -280,9 +285,10 @@ net.start();
   get raceTarget() { return minimap.marker; },
   town: { windows: town.windows, doors: town.doors, signs: () => town.visibleSigns(), get inside() { return town.inside; }, get hiddenWindows() { return town.hiddenWindows; } },
   animals: { count: animals.list.length, kinds: [...new Set(animals.list.map((a) => a.kind))], get played() { return animals.played; }, get last() { return animals.lastCall; }, call: (i: number) => animals.call(i, me.x, me.z, Date.now()), pose: (i: number) => animalPose(animals.list[i], Date.now() / 1000) },
+  practice: () => (rooms.practice ? { level: rooms.practice.level, bots: rooms.practice.bots } : null),
   room: { get current() { return rooms.current; }, get link() { return rooms.inviteLink(); }, go: (c: Parameters<RoomControl['go']>[0]) => rooms.go(c) },
   get id() { return selfId; }, get minimapCount() { return minimap.drawn; }, get online() { return net.status === 'online'; }, get ice() { return ice; }, get games() { return games; },
-  players: () => [...remotes.map.values()].map((r) => ({ id: r.id, name: r.avatar.name, age: r.avatar.age, gender: r.avatar.gender, x: r.pose.x, z: r.pose.z, v: r.v, hp: r.c.hp, alive: r.c.alive, kills: r.c.kills, deaths: r.c.deaths, w: r.c.w, down: r.model.isDown, held: r.model.weaponKind })),
+  players: () => [...remotes.map.values()].map((r) => ({ id: r.id, bot: r.bot, name: r.avatar.name, age: r.avatar.age, gender: r.avatar.gender, x: r.pose.x, z: r.pose.z, v: r.v, hp: r.c.hp, alive: r.c.alive, kills: r.c.kills, deaths: r.c.deaths, w: r.c.w, down: r.model.isDown, held: r.model.weaponKind })),
   combat: { get me() { return { ...combat.mine }; }, fire: () => combat.fire(performance.now()), weapon: (w: string) => combat.setWeapon(w as never), get shots() { return combat.shotsSent; }, get hits() { return combat.hitsLanded; }, get tracers() { return combat.activeTracers; }, get fx() { return combat.fx; }, get aim() { return { ...combat.aim }; }, get held() { return myModel.weaponKind; }, get down() { return myModel.isDown; } },
   teleport(x: number, z: number, ry?: number) { me.x = x; me.z = z; me.speed = 0; if (ry !== undefined) { me.ry = ry; cam.yaw = ry; } },
 };

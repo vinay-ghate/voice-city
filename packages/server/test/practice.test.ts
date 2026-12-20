@@ -1,0 +1,132 @@
+import { describe, it, expect } from 'vitest';
+import { MAX_HP, SPAWN_PROTECT_MS, WEAPONS, damageAt, inSafeZone, mulberry32, practiceSpec, type ServerMsg } from '@vc/shared';
+import { Hub } from '../src/hub';
+import { Rooms } from '../src/rooms';
+
+const LEVEL_MS = 10_000;
+function setup(seed = 1) {
+  let clock = 100000;
+  const hub = new Hub({ rng: mulberry32(seed), now: () => clock, practice: { levelMs: LEVEL_MS }, room: { kind: 'practice' } });
+  const msgs: ServerMsg[] = [];
+  const c = hub.connect((m) => msgs.push(m));
+  const send = (o: unknown) => hub.handle(c, JSON.stringify(o));
+  const of = <T extends ServerMsg['t']>(t: T) => msgs.filter((m) => m.t === t) as Extract<ServerMsg, { t: T }>[];
+  const bots = () => [...hub.conns.values()].filter((x) => x.bot);
+  /** run the server for ms, ticking at 15 Hz like the real one */
+  const run = (ms: number, each?: () => void) => { for (let t = 0; t < ms; t += 66) { clock += 66; hub.tick(0.066); each?.(); } };
+  send({ t: 'join', avatar: { name: 'Learner', age: 30, gender: 'female' } });
+  return { hub, c, send, of, bots, run, now: () => clock };
+}
+
+describe('practice mode', () => {
+  it('bots appear when you arrive, marked as bots, and you get the level', () => {
+    const { hub, of, bots } = setup();
+    expect(bots()).toHaveLength(practiceSpec(1).bots);
+    expect(hub.playerCount).toBe(1);                       // bots are not people
+    const joined = of('joined').map((m) => m.player);
+    expect(joined).toHaveLength(2);
+    for (const p of joined) { expect(p.bot).toBe(true); expect(p.avatar.name).toMatch(/^Bot /); }
+    expect(of('practice')[0]).toMatchObject({ level: 1, bots: 2 });
+    expect(of('practice')[0].nextIn).toBe(LEVEL_MS);
+  });
+
+  it('bots spawn away from you, outside the safe zone, and come after you', () => {
+    const { c, send, bots, run } = setup(2);
+    send({ t: 'state', state: { x: -20, z: -60, ry: 0, v: 'walk', s: 0 } });
+    const dist = () => Math.min(...bots().map((b) => Math.hypot(b.player!.state.x + 20, b.player!.state.z + 60)));
+    for (const b of bots()) expect(inSafeZone(b.player!.state.x, b.player!.state.z)).toBe(false);
+    const start = dist();
+    run(6000);
+    expect(dist()).toBeLessThan(start - 5);
+    expect(c.player!.c.alive).toBe(true);
+  });
+
+  it('bots shoot you once they find you, with bot damage scaled by the level', () => {
+    const { c, send, of, bots, run } = setup(3);
+    const place = () => send({ t: 'state', state: { x: -20, z: -60, ry: 0, v: 'walk', s: 0 } });
+    place();
+    // put one bot on the same road, in pistol range, and wait out its spawn protection
+    const b = bots()[0];
+    b.player!.state = { ...b.player!.state, x: -20, z: -45 };
+    b.player!.c.w = 'pistol';
+    run(20000, place);
+    const hits = of('hp').filter((m) => m.id === c.id && m.by && m.dmg);
+    expect(hits.length).toBeGreaterThan(0);
+    const spec1 = practiceSpec(1);
+    const fromPistol = hits.filter((m) => m.by === b.id);
+    expect(fromPistol.length).toBeGreaterThan(0);
+    for (const h of fromPistol) {
+      // level 1 or 2 during the run; damage is the pistol's at that distance times the level's factor
+      expect(h.dmg!).toBeLessThan(WEAPONS.pistol.damage);
+      expect(h.dmg!).toBeGreaterThanOrEqual(Math.round(damageAt('pistol', 15) * spec1.damageMul) - 2);
+    }
+  });
+
+  it('bots do not shoot each other, and your hits on a bot are reduced by its armour', () => {
+    const { c, send, of, bots, run, hub } = setup(4);
+    void hub;
+    const [b1, b2] = bots();
+    b1.player!.state = { ...b1.player!.state, x: -20, z: -50 };
+    b2.player!.state = { ...b2.player!.state, x: -20, z: -40 };
+    send({ t: 'state', state: { x: 60, z: 90, ry: 0, v: 'walk', s: 0 } });   // far away
+    run(4000);
+    expect(of('hp').filter((m) => m.by === b1.id || m.by === b2.id).filter((m) => m.id !== c.id)).toHaveLength(0);
+    // now you shoot b1 point blank with the shotgun
+    send({ t: 'weapon', w: 'shotgun' });
+    b1.player!.state = { ...b1.player!.state, x: -20, z: -57 }; b1.protectUntil = 0;
+    send({ t: 'state', state: { x: -20, z: -60, ry: 0, v: 'walk', s: 0 } });
+    c.protectUntil = 0;
+    send({ t: 'shoot', yaw: 0 });
+    const hit = of('hp').find((m) => m.id === b1.id && m.by === c.id)!;
+    expect(hit).toBeTruthy();
+    expect(hit.dmg).toBe(Math.max(1, Math.round(damageAt('shotgun', 3) * practiceSpec(1).armor)));
+  });
+
+  it('difficulty rises over time: higher level, more bots, and a message each time', () => {
+    const { of, bots, run, send } = setup(5);
+    send({ t: 'state', state: { x: 2, z: 2, ry: 0, v: 'walk', s: 0 } });   // rest in the safe zone so nobody dies
+    run(LEVEL_MS * 4 + 500, () => send({ t: 'state', state: { x: 2, z: 2, ry: 0, v: 'walk', s: 0 } }));
+    const levels = of('practice').map((m) => m.level);
+    expect(levels).toEqual([1, 2, 3, 4, 5]);
+    expect(of('practice').at(-1)!.bots).toBe(practiceSpec(5).bots);
+    expect(bots()).toHaveLength(practiceSpec(5).bots);
+    // nobody can hurt you in the safe zone
+    expect(of('hp').filter((m) => m.dmg && m.by)).toHaveLength(0);
+  });
+
+  it('a knocked-out bot comes back after the respawn time, full health, away from you', () => {
+    const { c, send, bots, run } = setup(6);
+    const b = bots()[0];
+    send({ t: 'state', state: { x: -20, z: -60, ry: 0, v: 'walk', s: 0 } });
+    b.protectUntil = 0; c.protectUntil = 0;
+    send({ t: 'weapon', w: 'pistol' });
+    run(SPAWN_PROTECT_MS + 100);
+    b.player!.state = { ...b.player!.state, x: -20, z: -58 }; b.player!.c.hp = 1;
+    send({ t: 'shoot', yaw: 0 });
+    expect(b.player!.c.alive).toBe(false);
+    expect(c.player!.c.kills).toBe(1);
+    run(3500);
+    expect(b.player!.c.alive).toBe(true);
+    expect(b.player!.c.hp).toBe(MAX_HP);
+  });
+});
+
+describe('practice rooms', () => {
+  it('each practice is a room of its own with bots, removed with its bots when you leave', () => {
+    const rooms = new Rooms({ now: () => 0 });
+    const msgs: ServerMsg[] = [];
+    const s = rooms.session((m) => msgs.push(m));
+    s.handle(JSON.stringify({ t: 'join', avatar: { name: 'Solo', age: 20, gender: 'male' }, room: { k: 'practice' } }));
+    const w = msgs.find((m) => m.t === 'welcome') as Extract<ServerMsg, { t: 'welcome' }>;
+    expect(w.room).toEqual({ kind: 'practice' });
+    expect(rooms.practices.size).toBe(1);
+    expect(rooms.publicHub.botCount).toBe(0);
+    const s2 = rooms.session(() => {});
+    s2.handle(JSON.stringify({ t: 'join', avatar: { name: 'Solo2', age: 20, gender: 'male' }, room: { k: 'practice' } }));
+    expect(rooms.practices.size).toBe(2);                 // nobody shares a practice room
+    expect(rooms.playerCount).toBe(2);
+    s.close(); s2.close();
+    rooms.tick(0.066);
+    expect(rooms.practices.size).toBe(0);
+  });
+});

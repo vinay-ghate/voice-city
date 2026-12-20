@@ -12,8 +12,11 @@ if (process.env.VC_TEST_DICE) {
   let i = 0;
   if (seq.length) dice = () => seq[i++ % seq.length];
 }
+// Test hook: VC_PRACTICE_LEVEL_MS=6000 makes each practice level last 6 s instead of 40 s. Not set in production.
+const levelMs = Number(process.env.VC_PRACTICE_LEVEL_MS);
 const app = await startApp({
   dice,
+  practiceLevelMs: Number.isFinite(levelMs) && levelMs >= 1000 ? levelMs : undefined,
   port: Number(process.env.PORT ?? 8080),
   host: process.env.HOST ?? '0.0.0.0',
   clientDist: process.env.CLIENT_DIST,

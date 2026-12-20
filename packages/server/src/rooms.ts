@@ -1,5 +1,5 @@
 import {
-  MAX_PRIVATE_ROOMS, PRIVATE_ROOM_MAX, ROOM_EMPTY_GRACE_MS, ROOM_SWITCH_GAP_MS, RoomChoice, ServerMsg, makeRoomCode, parseClientMsg,
+  MAX_PRACTICE_ROOMS, MAX_PRIVATE_ROOMS, PRIVATE_ROOM_MAX, ROOM_EMPTY_GRACE_MS, ROOM_SWITCH_GAP_MS, RoomChoice, ServerMsg, makeRoomCode, parseClientMsg,
 } from '@vc/shared';
 import { Conn, Hub, HubOptions } from './hub';
 
@@ -15,27 +15,35 @@ const PRE_JOIN_LIMIT = 30;
 export class Rooms {
   readonly publicHub: Hub;
   readonly privates = new Map<string, PrivateRoom>();
+  /** practice rooms: one per player, removed as soon as the player leaves */
+  readonly practices = new Set<Hub>();
   private now: () => number;
   private rng: () => number;
   private seq = 0;
 
-  constructor(private o: Omit<HubOptions, 'room' | 'idGen'> = {}) {
+  constructor(private o: Omit<HubOptions, 'room' | 'idGen' | 'practice'> & { practiceLevelMs?: number } = {}) {
     this.now = o.now ?? Date.now;
     this.rng = o.rng ?? Math.random;
     this.publicHub = this.makeHub({ kind: 'public' });
   }
 
-  private makeHub(room: HubOptions['room']): Hub {
+  private makeHub(room: HubOptions['room'], practice?: HubOptions['practice']): Hub {
     // ids are unique across rooms, so a player who switches rooms never clashes with an old id
-    return new Hub({ ...this.o, room, idGen: () => (++this.seq).toString(36) + Math.floor(this.rng() * 1e6).toString(36) });
+    return new Hub({ ...this.o, room, practice, idGen: () => (++this.seq).toString(36) + Math.floor(this.rng() * 1e6).toString(36) });
   }
 
-  get hubs(): Hub[] { return [this.publicHub, ...[...this.privates.values()].map((r) => r.hub)]; }
+  get hubs(): Hub[] { return [this.publicHub, ...[...this.privates.values()].map((r) => r.hub), ...this.practices]; }
   get playerCount(): number { return this.hubs.reduce((n, h) => n + h.playerCount, 0); }
 
   /** Find or make the hub for a choice. `error` is set when the wish could not be met. */
   resolve(choice: RoomChoice | undefined): { hub: Hub | null; error?: string } {
-    if (!choice || choice.k === 'public' || choice.k === 'practice') return { hub: this.publicHub };
+    if (!choice || choice.k === 'public') return { hub: this.publicHub };
+    if (choice.k === 'practice') {
+      if (this.practices.size >= MAX_PRACTICE_ROOMS) return { hub: null, error: 'Practice is busy right now, try again in a minute' };
+      const hub = this.makeHub({ kind: 'practice' }, { levelMs: this.o.practiceLevelMs });
+      this.practices.add(hub);
+      return { hub };
+    }
     if (choice.k === 'create') {
       if (this.privates.size >= MAX_PRIVATE_ROOMS) return { hub: null, error: 'Too many rooms right now, try again later' };
       let code = makeRoomCode(this.rng);
@@ -59,6 +67,7 @@ export class Rooms {
   tick(dt: number): void {
     const now = this.now();
     for (const h of this.hubs) h.tick(dt);
+    for (const h of this.practices) if (h.playerCount === 0) this.practices.delete(h);
     for (const [code, r] of this.privates) {
       if (r.hub.playerCount > 0) { r.emptySince = null; continue; }
       r.emptySince ??= now;
