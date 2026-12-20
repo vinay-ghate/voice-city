@@ -9,7 +9,7 @@ anything invalid is dropped. Limits: 8 KB per message (`parseClientMsg`; the soc
 
 | `t` | Fields | Meaning | Server checks |
 |---|---|---|---|
-| `join` | `avatar, room?` | Enter a room. Sent on every (re)connect, and again to switch rooms. `room` is `{k:'public'}` (default), `{k:'create'}`, `{k:'code', code}` or `{k:'practice'}`. | Avatar sanitised; name made unique per room; code normalised (5 characters from `ROOM_ALPHABET`), a bad `room` drops the message. One switch per 800 ms. A wrong code or a full room sends `error`: on the first join you land in the public city, later you stay where you are. |
+| `join` | `avatar, room?` | Enter a room. Sent on every (re)connect, and again to switch rooms. `room` is `{k:'public'}` (default), `{k:'create'}`, `{k:'code', code}` or `{k:'practice'}`. | Avatar sanitised; name made unique per room; code normalised (5 characters from `ROOM_ALPHABET`), a bad `room` drops the message. One switch per 800 ms (the first join does not count). At most 8 wrong codes a minute per connection, then every code is refused for the rest of that minute. A wrong code or a full room sends `error`: on the first join you land in the public city, later you stay where you are. |
 | `avatar` | `avatar` | Avatar changed. | Sanitised, broadcast. |
 | `state` | `state {x, z, ry, v, s}` | My position, heading, vehicle, speed. | Numbers clamped to the city; ignored while knocked out. |
 | `signal` | `to, data` | WebRTC voice signalling for one player. | Relayed only to a joined player; size-limited. |

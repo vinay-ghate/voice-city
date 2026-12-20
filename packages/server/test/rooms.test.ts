@@ -79,13 +79,35 @@ describe('rooms', () => {
     expect(rooms.publicHub.playerCount).toBe(2);
   });
 
-  it('switching too fast is refused', () => {
+  it('you can switch right after arriving, but switching again too fast is refused', () => {
     const { client, advance } = setup();
     const a = client(); a.join('Ann');
+    advance(10);
+    a.join('Ann', { k: 'create' });                     // straight after the page loads: fine
+    expect(a.of('welcome')).toHaveLength(2);
     advance(100);
-    a.join('Ann', { k: 'create' });
+    a.join('Ann', { k: 'public' });
     expect(a.of('error')[0].msg).toMatch(/Wait a moment/);
+    expect(a.of('welcome')).toHaveLength(2);
+    advance(1000);
+    a.join('Ann', { k: 'public' });
+    expect(a.of('welcome')).toHaveLength(3);
+  });
+
+  it('wrong codes are limited to 8 a minute, so room codes cannot be guessed', () => {
+    const { client, advance } = setup();
+    const host = client(); host.join('Host', { k: 'create' });
+    const code = host.of('welcome')[0].room.code!;
+    const a = client(); a.join('Ann');
+    for (let i = 0; i < 8; i++) { advance(10); a.join('Ann', { k: 'code', code: i % 2 ? 'ZZZZZ' : 'YYYYY' }); }
+    expect(a.of('error').filter((m) => /No room/.test(m.msg))).toHaveLength(8);
+    advance(10);
+    a.join('Ann', { k: 'code', code });                 // even the right code waits now
+    expect(a.of('error').at(-1)!.msg).toMatch(/Too many wrong codes/);
     expect(a.of('welcome')).toHaveLength(1);
+    advance(60_000);
+    a.join('Ann', { k: 'code', code });
+    expect(a.of('welcome').at(-1)!.room.code).toBe(code);
   });
 
   it('a full room refuses more people', () => {
