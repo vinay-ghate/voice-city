@@ -21,7 +21,7 @@ export class Rooms {
   private rng: () => number;
   private seq = 0;
 
-  constructor(private o: Omit<HubOptions, 'room' | 'idGen' | 'practice'> & { practiceLevelMs?: number } = {}) {
+  constructor(private o: Omit<HubOptions, 'room' | 'idGen' | 'practice'> & { practiceKillsPerLevel?: number } = {}) {
     this.now = o.now ?? Date.now;
     this.rng = o.rng ?? Math.random;
     this.publicHub = this.makeHub({ kind: 'public' });
@@ -40,7 +40,7 @@ export class Rooms {
     if (!choice || choice.k === 'public') return { hub: this.publicHub };
     if (choice.k === 'practice') {
       if (this.practices.size >= MAX_PRACTICE_ROOMS) return { hub: null, error: 'Practice is busy right now, try again in a minute' };
-      const hub = this.makeHub({ kind: 'practice' }, { levelMs: this.o.practiceLevelMs });
+      const hub = this.makeHub({ kind: 'practice' }, { killsPerLevel: this.o.practiceKillsPerLevel });
       this.practices.add(hub);
       return { hub };
     }

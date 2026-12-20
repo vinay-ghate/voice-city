@@ -6,3 +6,15 @@ describe('voiceGain', () => {
   it('decreases with distance', () => expect(voiceGain(5)).toBeGreaterThan(voiceGain(10)));
 });
 describe('dist2d', () => it('computes distance', () => expect(dist2d(0, 0, 3, 4)).toBe(5)));
+
+import { voiceGainIn, voiceModeFor } from '../src/voice';
+describe('voice modes', () => {
+  it('private rooms: everyone at full volume; public city and practice: by distance', () => {
+    expect(voiceModeFor('private')).toBe('room');
+    expect(voiceModeFor('public')).toBe('near');
+    expect(voiceModeFor('practice')).toBe('near');
+    expect(voiceGainIn('room', 250)).toBe(1);
+    expect(voiceGainIn('near', 250)).toBe(0);
+    expect(voiceGainIn('near', 1)).toBe(1);
+  });
+});

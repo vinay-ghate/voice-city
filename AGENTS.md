@@ -7,7 +7,7 @@ Kiro users: the same rules are loaded automatically from `.kiro/steering/`, and 
 
 A small low-poly 3D town in the browser. Everyone joins one shared city, walks or drives around, talks to nearby
 people with proximity voice, chats, and plays games: Tag, Ludo, Tic-Tac-Toe, Connect Four, Snakes & Ladders, a city
-race, and a shoot-out with six weapons. Everyone starts in the public city; Rooms adds private rooms joined by a 5-letter code, and a practice room where server-run bots hunt you and get harder every 40 s. No accounts: the profile lives in the browser's `localStorage`.
+race, and a shoot-out with six weapons. Everyone starts in the public city; Rooms adds private rooms joined by a 5-letter code, and a practice room where server-run bots hunt you and get harder every 10 knock-outs. Voice is proximity-based in the public city and room-wide in private rooms. No accounts: the profile lives in the browser's `localStorage`.
 
 Live: https://v1nay.duckdns.org/voice-city/ (owner's Oracle Cloud VM, Docker behind Caddy). Repo: https://github.com/vinay-ghate/voice-city
 
@@ -38,7 +38,7 @@ LIVE_URL=https://v1nay.duckdns.org/voice-city/ npx playwright test e2e/live.spec
 ```
 
 Server environment: `PORT`, `HOST`, `CLIENT_DIST` (folder with the built client), `ICE_SERVERS` (JSON list of STUN/TURN
-servers for voice), `VC_TEST_DICE` (tests only: fixed dice sequence), `VC_PRACTICE_LEVEL_MS` (tests only: practice level length, 8 s in e2e).
+servers for voice), `VC_TEST_DICE` (tests only: fixed dice sequence), `VC_PRACTICE_KILLS_PER_LEVEL` (tests only: knock-outs per practice level, 1 in e2e instead of 10).
 
 ## Rules that keep this project healthy
 

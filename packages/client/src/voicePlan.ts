@@ -8,15 +8,16 @@ export const DROP_RADIUS = VOICE_RADIUS + 20;
 export interface Located { id: string; x: number; z: number }
 
 /** Decide which peer connections to open and close. Pure, so it is unit tested. */
-export function planPeers(me: { x: number; z: number }, others: Located[], connected: ReadonlySet<string>): { connect: string[]; drop: string[] } {
+/** In a private room the radii are Infinity: connect to everyone in the room, drop only those who leave. */
+export function planPeers(me: { x: number; z: number }, others: Located[], connected: ReadonlySet<string>, connectRadius = CONNECT_RADIUS, dropRadius = DROP_RADIUS): { connect: string[]; drop: string[] } {
   const connect: string[] = [];
   const drop: string[] = [];
   const present = new Set<string>();
   for (const o of others) {
     present.add(o.id);
     const d = Math.hypot(o.x - me.x, o.z - me.z);
-    if (!connected.has(o.id) && d <= CONNECT_RADIUS) connect.push(o.id);
-    else if (connected.has(o.id) && d > DROP_RADIUS) drop.push(o.id);
+    if (!connected.has(o.id) && d <= connectRadius) connect.push(o.id);
+    else if (connected.has(o.id) && d > dropRadius) drop.push(o.id);
   }
   for (const id of connected) if (!present.has(id)) drop.push(id);
   return { connect, drop };

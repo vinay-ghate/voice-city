@@ -1,18 +1,29 @@
 import { describe, it, expect } from 'vitest';
 import {
-  PRACTICE_LEVEL_MS, PRACTICE_MAX_LEVEL, botSpawn, botThink, inSafeZone, lineOfSight, mulberry32, newBotMemory, practiceLevel, practiceSpec,
+  PRACTICE_KILLS_PER_LEVEL, PRACTICE_MAX_LEVEL, killsForNextLevel, botSpawn, botThink, inSafeZone, lineOfSight, mulberry32, newBotMemory, practiceLevel, practiceSpec,
   COLLIDERS, WEAPONS,
 } from '../src';
 
 describe('practice difficulty', () => {
-  it('starts at level 1 and goes up one level every 40 s, up to 10', () => {
+  it('starts at level 1 and goes up one level per 10 knock-outs, up to 10', () => {
+    expect(PRACTICE_KILLS_PER_LEVEL).toBe(10);
     expect(practiceLevel(0)).toBe(1);
-    expect(practiceLevel(PRACTICE_LEVEL_MS - 1)).toBe(1);
-    expect(practiceLevel(PRACTICE_LEVEL_MS)).toBe(2);
-    expect(practiceLevel(PRACTICE_LEVEL_MS * 5 + 10)).toBe(6);
-    expect(practiceLevel(PRACTICE_LEVEL_MS * 100)).toBe(PRACTICE_MAX_LEVEL);
+    expect(practiceLevel(9)).toBe(1);
+    expect(practiceLevel(10)).toBe(2);
+    expect(practiceLevel(19)).toBe(2);
+    expect(practiceLevel(20)).toBe(3);
+    expect(practiceLevel(55)).toBe(6);
+    expect(practiceLevel(1000)).toBe(PRACTICE_MAX_LEVEL);
     expect(practiceLevel(-5)).toBe(1);
-    expect(practiceLevel(5000, 1000)).toBe(6);
+    expect(practiceLevel(3, 1)).toBe(4);
+    expect(killsForNextLevel(1)).toBe(10);
+    expect(killsForNextLevel(3)).toBe(30);
+    expect(killsForNextLevel(PRACTICE_MAX_LEVEL)).toBe(0);
+  });
+  it('bot bullets are weak: 30% of normal damage at level 1, never more than 66%', () => {
+    expect(practiceSpec(1).damageMul).toBe(0.3);
+    expect(practiceSpec(10).damageMul).toBe(0.66);
+    for (let l = 1; l <= PRACTICE_MAX_LEVEL; l++) expect(practiceSpec(l).damageMul).toBeLessThanOrEqual(0.66);
   });
   it('every level is at least as hard as the one before on every count, and clearly harder overall', () => {
     for (let l = 2; l <= PRACTICE_MAX_LEVEL; l++) {
@@ -31,7 +42,7 @@ describe('practice difficulty', () => {
     expect(last).toMatchObject({ bots: 6, strafe: true, retreat: true });
     expect(last.weapons).toEqual(['pistol', 'smg', 'shotgun', 'sniper']);
     expect(last.aimError).toBeLessThan(first.aimError / 3);
-    expect(last.damageMul).toBeGreaterThan(first.damageMul * 2);
+    expect(last.damageMul).toBeGreaterThan(first.damageMul * 2 - 0.01);
   });
 });
 

@@ -18,6 +18,8 @@ export class Minimap {
   drawn = 0;
   /** Next race checkpoint (world x, z), shown as a marker. */
   marker: [number, number] | null = null;
+  /** dashed circle for how far your voice carries (hidden in private rooms, where everyone hears you) */
+  voiceCircle = true;
   constructor(private canvas: HTMLCanvasElement) { this.ctx = canvas.getContext('2d')!; }
 
   draw(meX: number, meZ: number, yaw: number, ry: number, remotes: Iterable<Remote>, topColor: string) {
@@ -41,7 +43,8 @@ export class Minimap {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     // voice range
     ctx.strokeStyle = 'rgba(124,147,168,0.7)'; ctx.setLineDash([6, 6]); ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(c, c, VOICE_RADIUS * s, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+    if (this.voiceCircle) { ctx.beginPath(); ctx.arc(c, c, VOICE_RADIUS * s, 0, Math.PI * 2); ctx.stroke(); }
+    ctx.setLineDash([]);
     const close = nearby(remotes, meX, meZ, MAP_RADIUS - 2);
     this.drawn = close.length;
     for (const r of close) {
