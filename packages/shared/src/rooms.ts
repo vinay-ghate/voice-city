@@ -16,8 +16,10 @@ export const MAX_PRIVATE_ROOMS = 300;
 export const PRIVATE_ROOM_MAX = 24;
 /** An empty private room is kept this long, so people can reconnect or come back. */
 export const ROOM_EMPTY_GRACE_MS = 5 * 60_000;
-/** Least time between two room switches by one connection. */
+/** Least time between two room switches by one connection (the first join does not count). */
 export const ROOM_SWITCH_GAP_MS = 800;
+/** Wrong room codes allowed per connection per minute, so codes cannot be guessed by trying them all. */
+export const ROOM_CODE_TRIES_PER_MIN = 8;
 
 export function makeRoomCode(rng: () => number = Math.random): string {
   let s = '';
