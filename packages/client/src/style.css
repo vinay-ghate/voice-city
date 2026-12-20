@@ -192,3 +192,7 @@ body.touch #panel { top: auto; bottom: 8px; left: 8px; right: 8px; width: auto; 
 .about p { margin: 0; line-height: 1.45; }
 .about a { display: inline-block; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); text-decoration: none; background: var(--bg); }
 .about a:hover { border-color: var(--sage); background: #fff; }
+
+/* rooms */
+.room-code-box { display: grid; gap: 6px; justify-items: center; background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+#room-code { font-size: 28px; letter-spacing: .18em; font-family: ui-monospace, Menlo, Consolas, monospace; }

@@ -9,7 +9,7 @@ anything invalid is dropped. Limits: 8 KB per message (`parseClientMsg`; the soc
 
 | `t` | Fields | Meaning | Server checks |
 |---|---|---|---|
-| `join` | `avatar` | Enter the city. Sent on every (re)connect. | Avatar sanitised; name made unique (`Name 2`, `Name 3`). |
+| `join` | `avatar, room?` | Enter a room. Sent on every (re)connect, and again to switch rooms. `room` is `{k:'public'}` (default), `{k:'create'}`, `{k:'code', code}` or `{k:'practice'}`. | Avatar sanitised; name made unique per room; code normalised (5 characters from `ROOM_ALPHABET`), a bad `room` drops the message. One switch per 800 ms. A wrong code or a full room sends `error`: on the first join you land in the public city, later you stay where you are. |
 | `avatar` | `avatar` | Avatar changed. | Sanitised, broadcast. |
 | `state` | `state {x, z, ry, v, s}` | My position, heading, vehicle, speed. | Numbers clamped to the city; ignored while knocked out. |
 | `signal` | `to, data` | WebRTC voice signalling for one player. | Relayed only to a joined player; size-limited. |
@@ -27,7 +27,7 @@ Game actions (`game.a.k`): `create {kind}`, `join {id}`, `leave`, `start`, `roll
 
 | `t` | Fields | When |
 |---|---|---|
-| `welcome` | `id, players, ice, games, chat` | After `join`: your id, everyone present (with avatar, state and combat info `c`), STUN/TURN servers, open games, recent chat. |
+| `welcome` | `id, room, players, ice, games, chat` | After `join`: your id, the room you are in (`{kind, code?}`), everyone present (with avatar, state and combat info `c`), STUN/TURN servers, open games, recent chat. |
 | `joined` | `player` | Someone joined. |
 | `left` | `id` | Someone left. |
 | `snap` | `p: [id, x, z, ry, vehicle, speed][]` | 15 Hz: players that moved; everyone every 2 s. |

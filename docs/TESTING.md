@@ -15,6 +15,7 @@
 | Vehicles with different speeds; choice remembered | `e2e/avatar.spec.ts` vehicles; `shared/test/world.test.ts` |
 | Buildings block movement | `e2e/avatar.spec.ts`; `shared/test/world.test.ts` |
 | Everyone joins the same city, can see each other | `e2e/multiplayer.spec.ts` |
+| Rooms: public city for all; create a private room with a code; join by code or invite link; only that room sees you, its chat stays inside; wrong code, full room, empty rooms removed | `e2e/rooms.spec.ts`, `server/test/rooms.test.ts`, `shared/test/rooms.test.ts` |
 | Players find each other by moving; movement, vehicle and renames sync | `e2e/multiplayer.spec.ts` |
 | Minimap shows nearby people only | `e2e/multiplayer.spec.ts`, `client/test/minimap.test.ts` |
 | Voice only for nearby people, quieter with distance, mic on/off | `e2e/voice.spec.ts` |
