@@ -10,7 +10,8 @@ import { RoomChoice, RoomInfo, sanitizeRoomChoice } from './rooms';
 export interface PlayerState { x: number; z: number; ry: number; v: VehicleKind; s: number }
 /** Combat status of a player. Kills and deaths last for the current visit only. */
 export interface CombatInfo { hp: number; kills: number; deaths: number; streak: number; w: WeaponKind; alive: boolean }
-export interface PlayerInfo { id: string; avatar: AvatarConfig; state: PlayerState; c: CombatInfo }
+/** bot: a practice-mode bot run by the server (no voice) */
+export interface PlayerInfo { id: string; avatar: AvatarConfig; state: PlayerState; c: CombatInfo; bot?: boolean }
 export type GameKind = 'tag' | 'ludo' | 'tictactoe' | 'connect4' | 'snakes' | 'race';
 export const GAME_KINDS: GameKind[] = ['tag', 'ludo', 'tictactoe', 'connect4', 'snakes', 'race'];
 export const GAME_MAX: Record<GameKind, number> = { tag: 8, ludo: 4, tictactoe: 2, connect4: 2, snakes: 4, race: 8 };
@@ -70,6 +71,8 @@ export type ServerMsg =
   | { t: 'games'; list: GameView[] }
   | { t: 'game'; game: GameView }
   | { t: 'gone'; id: string }
+  /** practice mode: current level (1-10), bots out at once, ms until the next level (0 at the top) */
+  | { t: 'practice'; level: number; bots: number; nextIn: number }
   | { t: 'error'; msg: string };
 
 const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);

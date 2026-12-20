@@ -1,4 +1,4 @@
-import { RoomChoice, RoomInfo, normalizeRoomCode, roomLabel } from '@vc/shared';
+import { PRACTICE_MAX_LEVEL, RoomChoice, RoomInfo, normalizeRoomCode, roomLabel } from '@vc/shared';
 import { el } from './ui';
 
 /**
@@ -11,6 +11,8 @@ export class RoomControl {
   choice: RoomChoice;
   /** set while a switch is on its way to the server */
   pending: RoomChoice['k'] | null = null;
+  /** practice level, from the server */
+  practice: { level: number; bots: number; nextAt: number } | null = null;
 
   constructor(private button: HTMLElement, private ask: (c: RoomChoice) => void) {
     const code = normalizeRoomCode(new URLSearchParams(location.search).get('room') ?? '');
@@ -20,8 +22,9 @@ export class RoomControl {
 
   /** The server said where we are (welcome). Returns true when this is a different room than before. */
   arrived(room: RoomInfo): boolean {
-    const changed = room.kind !== this.current.kind || room.code !== this.current.code;
+    const changed = room.kind !== this.current.kind || room.code !== this.current.code || room.kind === 'practice';
     this.current = room; this.pending = null;
+    if (room.kind !== 'practice') this.practice = null;
     this.choice = room.kind === 'private' && room.code ? { k: 'code', code: room.code } : room.kind === 'practice' ? { k: 'practice' } : { k: 'public' };
     const url = new URL(location.href);
     if (room.kind === 'private' && room.code) url.searchParams.set('room', room.code); else url.searchParams.delete('room');
@@ -34,6 +37,11 @@ export class RoomControl {
   /** the server refused (wrong code, full room): stop waiting */
   failed() { this.pending = null; }
 
+  setPractice(level: number, bots: number, nextIn: number) {
+    this.practice = { level, bots, nextAt: nextIn > 0 ? performance.now() + nextIn : 0 };
+    this.paint();
+  }
+
   inviteLink(): string {
     const url = new URL(location.href);
     url.search = ''; url.hash = '';
@@ -41,10 +49,14 @@ export class RoomControl {
     return url.href;
   }
 
+  private label(): string {
+    return this.current.kind === 'practice' && this.practice ? `Practice L${this.practice.level}` : roomLabel(this.current);
+  }
+
   private paint() {
-    this.button.textContent = roomLabel(this.current);
+    this.button.textContent = this.label();
     this.button.dataset.room = this.current.kind;
-    this.button.setAttribute('aria-label', `Rooms: ${roomLabel(this.current)}`);
+    this.button.setAttribute('aria-label', `Rooms: ${this.label()}`);
   }
 
   /** Rooms panel: where you are, and the ways to go somewhere else. */
@@ -53,7 +65,7 @@ export class RoomControl {
     const r = this.current;
     const here = r.kind === 'public' ? 'You are in the public city. Everyone can join it.'
       : r.kind === 'private' ? 'You are in a private room. Only people with the code can come in.'
-        : 'You are practising against bots on your own.';
+        : 'You are practising against bots on your own. They get tougher every 40 seconds. The ring around the fountain is safe.';
     body.append(el('p', { class: 'muted', id: 'room-here' }, here));
     if (r.kind === 'private' && r.code) {
       const copy = el('button', { type: 'button', id: 'room-copy' }, 'Copy invite link');
@@ -62,6 +74,13 @@ export class RoomControl {
         navigator.clipboard?.writeText(link).then(() => toast('Invite link copied'), () => toast(link));
       });
       body.append(el('div', { class: 'room-code-box' }, el('small', { class: 'muted' }, 'Room code'), el('b', { id: 'room-code' }, r.code), copy));
+    }
+    if (r.kind === 'practice' && this.practice) {
+      const p = this.practice;
+      const next = p.nextAt ? `next level in ${Math.max(0, Math.round((p.nextAt - performance.now()) / 1000))} s` : 'top level';
+      body.append(el('div', { class: 'room-code-box', id: 'practice-box' },
+        el('small', { class: 'muted' }, 'Level'), el('b', { id: 'practice-level' }, `${p.level} of ${PRACTICE_MAX_LEVEL}`),
+        el('small', { class: 'muted' }, `${p.bots} bots \u00b7 ${next}`)));
     }
     const btn = (id: string, text: string, c: RoomChoice, disabled = false) => {
       const b = el('button', { type: 'button', id, disabled: disabled || this.pending !== null }, text);
@@ -72,7 +91,8 @@ export class RoomControl {
       el('h3', { class: 'help-h' }, 'Go to'),
       el('div', { class: 'list' },
         el('div', { class: 'item' }, el('span', {}, 'Public city', el('br'), el('small', {}, 'Everyone can join')), btn('room-public', r.kind === 'public' ? 'Here' : 'Go', { k: 'public' }, r.kind === 'public')),
-        el('div', { class: 'item' }, el('span', {}, 'New private room', el('br'), el('small', {}, 'You get a code to share')), btn('room-create', 'Create', { k: 'create' }))),
+        el('div', { class: 'item' }, el('span', {}, 'New private room', el('br'), el('small', {}, 'You get a code to share')), btn('room-create', 'Create', { k: 'create' })),
+        el('div', { class: 'item' }, el('span', {}, 'Practice with bots', el('br'), el('small', {}, 'Just you. Bots get tougher every 40 s')), btn('room-practice', r.kind === 'practice' ? 'Restart' : 'Start', { k: 'practice' }))),
     );
     const input = el('input', { type: 'text', id: 'room-code-input', placeholder: 'Code, e.g. K7QM2', maxLength: 7, autocomplete: 'off', spellcheck: false });
     input.setAttribute('autocapitalize', 'characters');

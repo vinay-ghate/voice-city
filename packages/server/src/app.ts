@@ -10,19 +10,19 @@ const TYPES: Record<string, string> = {
   '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.map': 'application/json', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json',
 };
 
-export interface AppOptions { port?: number; host?: string; clientDist?: string; ice?: IceServer[]; tickHz?: number; dice?: () => number }
+export interface AppOptions { port?: number; host?: string; clientDist?: string; ice?: IceServer[]; tickHz?: number; dice?: () => number; practiceLevelMs?: number }
 export interface App { port: number; rooms: Rooms; close: () => Promise<void> }
 
 export function startApp(o: AppOptions = {}): Promise<App> {
   const root = o.clientDist ? path.resolve(o.clientDist) : undefined;
-  const rooms = new Rooms({ ice: o.ice, dice: o.dice });
+  const rooms = new Rooms({ ice: o.ice, dice: o.dice, practiceLevelMs: o.practiceLevelMs });
   const started = Date.now();
 
   const server = http.createServer((req, res) => {
     const url = new URL(req.url ?? '/', 'http://x');
     if (url.pathname === '/health') {
       res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
-      res.end(JSON.stringify({ ok: true, players: rooms.playerCount, rooms: rooms.privates.size, uptime: Math.round((Date.now() - started) / 1000) }));
+      res.end(JSON.stringify({ ok: true, players: rooms.playerCount, rooms: rooms.privates.size, practice: rooms.practices.size, uptime: Math.round((Date.now() - started) / 1000) }));
       return;
     }
     if (!root) { res.writeHead(404).end('Client not built'); return; }

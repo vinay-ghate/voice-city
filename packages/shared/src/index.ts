@@ -12,3 +12,4 @@ export * from './town';
 export * from './animals';
 export * from './combat';
 export * from './rooms';
+export * from './bots';

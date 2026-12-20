@@ -28,7 +28,8 @@ Game actions (`game.a.k`): `create {kind}`, `join {id}`, `leave`, `start`, `roll
 | `t` | Fields | When |
 |---|---|---|
 | `welcome` | `id, room, players, ice, games, chat` | After `join`: your id, the room you are in (`{kind, code?}`), everyone present (with avatar, state and combat info `c`), STUN/TURN servers, open games, recent chat. |
-| `joined` | `player` | Someone joined. |
+| `joined` | `player` | Someone joined. In practice rooms bots arrive this way, with `player.bot = true` (no voice). |
+| `practice` | `level, bots, nextIn` | Practice room only: on arrival and at every level up. `level` 1-10, `bots` out at once, `nextIn` ms to the next level (0 at the top). |
 | `left` | `id` | Someone left. |
 | `snap` | `p: [id, x, z, ry, vehicle, speed][]` | 15 Hz: players that moved; everyone every 2 s. |
 | `avatar` | `id, avatar` | Someone changed their avatar. |

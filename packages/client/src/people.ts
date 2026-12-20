@@ -9,6 +9,7 @@ export function renderPeople(body: HTMLElement, remotes: Map<string, Remote>, me
   const rows = [...remotes.values()].map((r) => ({ r, d: dist2d(me.x, me.z, r.pose.x, r.pose.z) })).sort((a, b) => a.d - b.d);
   const list = el('div', { class: 'list' });
   for (const { r, d } of rows) {
+    if (r.bot) { list.append(el('div', { class: 'item', 'data-id': r.id } as never, el('span', {}, r.avatar.name, el('br'), el('small', {}, `practice bot \u00b7 ${Math.round(d)} m`)))); continue; }
     const isMuted = muted.has(r.id);
     const btn = el('button', { type: 'button', class: isMuted ? 'on' : '' }, isMuted ? 'Unmute' : 'Mute');
     btn.dataset.mute = r.id; btn.setAttribute('aria-pressed', String(isMuted));
