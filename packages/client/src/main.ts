@@ -23,6 +23,7 @@ import { renderHelp } from './help';
 import { getAudioContext } from './audioCtx';
 import { Combat } from './combat';
 import { setupScreenGate } from './screenGate';
+import { RoomControl } from './rooms';
 import * as THREE from 'three';
 
 const { profile, isNew } = loadProfile();
@@ -119,6 +120,10 @@ function gamesChanged() {
 }
 const gamesPanel = () => hud.openPanel('games', 'Games', (b) => renderGames(b, { games, selfId, send: (a) => net.send({ t: 'game', a }) }));
 hud.on('btnGames', () => (hud.panelId === 'games' ? hud.closePanel() : gamesPanel()));
+const rooms = new RoomControl(document.getElementById('btnRoom')!, (room) => net.send({ t: 'join', avatar: profile.avatar, room }));
+const roomsPanel = () => hud.openPanel('rooms', 'Rooms', (b) => rooms.render(b, (t) => hud.toast(t, 3500)));
+hud.on('btnRoom', () => (hud.panelId === 'rooms' ? hud.closePanel() : roomsPanel()));
+const ROOM_TOAST = { public: 'You are in the public city', private: 'Private room {code}. Share the code or the invite link (Rooms button).', practice: 'Practice' };
 
 function onMsg(m: ServerMsg) {
   const now = performance.now();
@@ -127,6 +132,9 @@ function onMsg(m: ServerMsg) {
     case 'welcome':
       selfId = m.id; ice = m.ice; games = m.games; chat.reset(m.chat);
       remotes.clear();
+      if (rooms.arrived(m.room)) { voice.closeAll(); muted.clear(); hud.toast(ROOM_TOAST[m.room.kind].replace('{code}', m.room.code ?? ''), 4500); }
+      if (hud.panelId === 'rooms') roomsPanel();
+      gamesChanged();
       for (const p of m.players) {
         if (p.id === m.id) {
           me.x = p.state.x; me.z = p.state.z; me.speed = 0;
@@ -147,13 +155,13 @@ function onMsg(m: ServerMsg) {
     case 'avatar': remotes.setAvatar(m.id, m.avatar); break;
     case 'games': games = m.list; gamesChanged(); break;
     case 'game': games = [...games.filter((g) => g.id !== m.game.id), m.game]; gamesChanged(); break;
-    case 'error': hud.toast(m.msg); break;
+    case 'error': hud.toast(m.msg); if (rooms.pending) { rooms.failed(); if (hud.panelId === 'rooms') roomsPanel(); } break;
     default: break;
   }
 }
 
 const net = new Net(Net.defaultUrl(), {
-  hello: () => ({ t: 'join', avatar: profile.avatar }),
+  hello: () => ({ t: 'join', avatar: profile.avatar, room: rooms.choice }),
   onMsg,
   onStatus: (s) => {
     hud.setStatus(s === 'online' ? null : s === 'connecting' ? 'Connecting...' : 'Offline, reconnecting...');
@@ -272,6 +280,7 @@ net.start();
   get raceTarget() { return minimap.marker; },
   town: { windows: town.windows, doors: town.doors, signs: () => town.visibleSigns(), get inside() { return town.inside; }, get hiddenWindows() { return town.hiddenWindows; } },
   animals: { count: animals.list.length, kinds: [...new Set(animals.list.map((a) => a.kind))], get played() { return animals.played; }, get last() { return animals.lastCall; }, call: (i: number) => animals.call(i, me.x, me.z, Date.now()), pose: (i: number) => animalPose(animals.list[i], Date.now() / 1000) },
+  room: { get current() { return rooms.current; }, get link() { return rooms.inviteLink(); }, go: (c: Parameters<RoomControl['go']>[0]) => rooms.go(c) },
   get id() { return selfId; }, get minimapCount() { return minimap.drawn; }, get online() { return net.status === 'online'; }, get ice() { return ice; }, get games() { return games; },
   players: () => [...remotes.map.values()].map((r) => ({ id: r.id, name: r.avatar.name, age: r.avatar.age, gender: r.avatar.gender, x: r.pose.x, z: r.pose.z, v: r.v, hp: r.c.hp, alive: r.c.alive, kills: r.c.kills, deaths: r.c.deaths, w: r.c.w, down: r.model.isDown, held: r.model.weaponKind })),
   combat: { get me() { return { ...combat.mine }; }, fire: () => combat.fire(performance.now()), weapon: (w: string) => combat.setWeapon(w as never), get shots() { return combat.shotsSent; }, get hits() { return combat.hitsLanded; }, get tracers() { return combat.activeTracers; }, get fx() { return combat.fx; }, get aim() { return { ...combat.aim }; }, get held() { return myModel.weaponKind; }, get down() { return myModel.isDown; } },

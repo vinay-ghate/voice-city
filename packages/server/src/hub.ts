@@ -1,6 +1,6 @@
 import {
   CHAT_HISTORY, ChatMsg, IceServer, MAX_HP, PlayerInfo, PlayerState, RESPAWN_MS, SPAWN_PROTECT_MS, ServerMsg, SnapRow, Target, WEAPONS,
-  GameView, inSafeZone, parseClientMsg, randomSpawn, regen, resolveShot, uniqueName,
+  GameView, RoomInfo, inSafeZone, parseClientMsg, randomSpawn, regen, resolveShot, uniqueName,
 } from '@vc/shared';
 import { GameManager } from './games';
 
@@ -20,7 +20,7 @@ export interface Conn {
   protectUntil: number;
   hpSent: number;
 }
-export interface HubOptions { ice?: IceServer[]; rng?: () => number; now?: () => number; idGen?: () => string; dice?: () => number }
+export interface HubOptions { room?: RoomInfo; ice?: IceServer[]; rng?: () => number; now?: () => number; idGen?: () => string; dice?: () => number }
 
 const CHAT_GAP_MS = 600;
 const HORN_GAP_MS = 400;
@@ -30,6 +30,7 @@ const BURST = 120;
 export class Hub {
   readonly conns = new Map<string, Conn>();
   readonly games: GameManager;
+  readonly room: RoomInfo;
   private ice: IceServer[];
   private rng: () => number;
   private now: () => number;
@@ -40,6 +41,7 @@ export class Hub {
   private seq = 0;
 
   constructor(o: HubOptions = {}) {
+    this.room = o.room ?? { kind: 'public' };
     this.ice = o.ice ?? [{ urls: 'stun:stun.l.google.com:19302' }];
     this.rng = o.rng ?? Math.random;
     this.now = o.now ?? Date.now;
@@ -91,7 +93,7 @@ export class Hub {
         c: { hp: MAX_HP, kills: 0, deaths: 0, streak: 0, w: 'fists', alive: true },
       };
       c.protectUntil = this.now() + SPAWN_PROTECT_MS;
-      c.send({ t: 'welcome', id: c.id, players: [...this.conns.values()].filter((x) => x.player).map((x) => x.player!), ice: this.ice, games: this.games.list(), chat: this.chat });
+      c.send({ t: 'welcome', id: c.id, room: this.room, players: [...this.conns.values()].filter((x) => x.player).map((x) => x.player!), ice: this.ice, games: this.games.list(), chat: this.chat });
       this.broadcast({ t: 'joined', player: c.player }, c.id);
       return;
     }

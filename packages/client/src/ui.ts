@@ -20,7 +20,7 @@ export class Hud {
     $('panelClose').addEventListener('click', () => this.closePanel());
     window.addEventListener('keydown', (e) => { if (e.key === 'Escape') this.closePanel(); });
     if (matchMedia('(hover: none) and (pointer: coarse)').matches) { this.joystick.hidden = false; document.body.classList.add('touch'); }
-    const hints: Record<string, string> = { me: 'Edit your avatar', btnChat: 'Global chat (Enter)', btnPeople: 'People nearby, mute', btnMic: 'Talk (M)', btnHelp: 'Help and settings', btnGames: 'Play games' };
+    const hints: Record<string, string> = { me: 'Edit your avatar', btnChat: 'Global chat (Enter)', btnPeople: 'People nearby, mute', btnMic: 'Talk (M)', btnHelp: 'Help and settings', btnGames: 'Play games', btnRoom: 'Rooms: public, private, practice' };
     for (const [id, text] of Object.entries(hints)) { const b = document.getElementById(id); if (b) b.dataset.hint = text; }
     for (const [id, text] of [['minimapHint', 'Minimap: people near you'], ['joyHint', 'Stick: up/down move, left/right turn']]) { const d = document.createElement('div'); d.id = id; d.className = 'hint-chip'; d.textContent = text; document.getElementById('hud')!.appendChild(d); }
   }
@@ -61,7 +61,7 @@ export class Hud {
     this.toastEl.textContent = msg; this.toastEl.classList.add('show');
     clearTimeout(this.toastTimer); this.toastTimer = window.setTimeout(() => this.toastEl.classList.remove('show'), ms);
   }
-  on(id: 'me' | 'btnPeople' | 'btnMic' | 'btnGames' | 'btnChat' | 'btnHelp', fn: () => void) { $(id).addEventListener('click', fn); }
+  on(id: 'me' | 'btnRoom' | 'btnPeople' | 'btnMic' | 'btnGames' | 'btnChat' | 'btnHelp', fn: () => void) { $(id).addEventListener('click', fn); }
 
   /** Open (or re-render) a side panel. `build` fills the body. */
   openPanel(id: string, title: string, build: (body: HTMLElement) => void, onClose?: () => void) {

@@ -5,6 +5,7 @@ import type { LudoState } from './ludo';
 import type { TagView } from './tag';
 import type { GridState, SnakesState, RaceView } from './boardgames';
 import { WeaponKind, isWeapon } from './combat';
+import { RoomChoice, RoomInfo, sanitizeRoomChoice } from './rooms';
 
 export interface PlayerState { x: number; z: number; ry: number; v: VehicleKind; s: number }
 /** Combat status of a player. Kills and deaths last for the current visit only. */
@@ -37,7 +38,8 @@ export function sanitizeChat(text: unknown): string | null {
 export interface IceServer { urls: string | string[]; username?: string; credential?: string }
 
 export type ClientMsg =
-  | { t: 'join'; avatar: AvatarConfig }
+  /** room is optional: without it you join the public city */
+  | { t: 'join'; avatar: AvatarConfig; room?: RoomChoice }
   | { t: 'avatar'; avatar: AvatarConfig }
   | { t: 'state'; state: PlayerState }
   | { t: 'signal'; to: string; data: unknown }
@@ -50,7 +52,7 @@ export type ClientMsg =
 /** Snapshot row: [id, x, z, ry, vehicle, speed] */
 export type SnapRow = [string, number, number, number, VehicleKind, number];
 export type ServerMsg =
-  | { t: 'welcome'; id: string; players: PlayerInfo[]; ice: IceServer[]; games: GameView[]; chat: ChatMsg[] }
+  | { t: 'welcome'; id: string; room: RoomInfo; players: PlayerInfo[]; ice: IceServer[]; games: GameView[]; chat: ChatMsg[] }
   | { t: 'chat'; msg: ChatMsg }
   | { t: 'horn'; id: string; v: VehicleKind }
   | { t: 'weapon'; id: string; w: WeaponKind }
@@ -101,7 +103,12 @@ export function parseClientMsg(raw: string): ClientMsg | null {
   try { m = JSON.parse(raw); } catch { return null; }
   if (!m || typeof m !== 'object') return null;
   switch (m.t) {
-    case 'join': case 'avatar': return { t: m.t, avatar: sanitizeAvatar(m.avatar) };
+    case 'join': {
+      const room = m.room === undefined ? undefined : sanitizeRoomChoice(m.room);
+      if (room === null) return null;
+      return room ? { t: 'join', avatar: sanitizeAvatar(m.avatar), room } : { t: 'join', avatar: sanitizeAvatar(m.avatar) };
+    }
+    case 'avatar': return { t: 'avatar', avatar: sanitizeAvatar(m.avatar) };
     case 'state': { const s = sanitizeState(m.state); return s ? { t: 'state', state: s } : null; }
     case 'signal':
       if (typeof m.to === 'string' && m.to.length <= 64 && m.data !== undefined && JSON.stringify(m.data).length <= 6000) return { t: 'signal', to: m.to, data: m.data };

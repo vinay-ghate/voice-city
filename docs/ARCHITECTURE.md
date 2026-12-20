@@ -17,6 +17,7 @@ browser <--- WebRTC audio, peer to peer (server only relays the signalling) --->
 | Hits, damage, knock-outs, respawn, health regeneration, kill counts | the server (`hub.ts`, rules in `shared/combat.ts`) | no cheating from a modified browser |
 | Game turns, dice, winners | the server (`games.ts`, rules in `shared/ludo.ts`, `tag.ts`, `boardgames.ts`) | same |
 | Unique names | the server (`uniqueName`) | only it sees everyone |
+| Rooms: who is in which room, room codes | the server (`rooms.ts`) | a room is a separate copy of the city: players, chat, games, combat and voice stay inside it |
 | The city, animals, animal calls | every client, from a fixed seed and the clock | nothing to send; everyone sees the same |
 | Voice volume | each listener (`voiceGain` from distance) | audio never goes through the server |
 
@@ -35,14 +36,16 @@ browser <--- WebRTC audio, peer to peer (server only relays the signalling) --->
 | `combat.ts` | Weapons (damage, rate, range, spread, fall-off), `resolveShot` (aim cone, range, walls), `regen`, safe zone, timings. |
 | `town.ts` | Indian-style shop names and the window, door and sign layout per building. |
 | `animals.ts` | Animals' paths and call times as functions of the clock. |
+| `rooms.ts` | Room kinds (public, private, practice), 5-character codes (`makeRoomCode`, `normalizeRoomCode`), limits, `sanitizeRoomChoice`. |
 
 ## packages/server/src
 
 | File | Contents |
 |---|---|
 | `index.ts` | Reads `PORT`, `HOST`, `CLIENT_DIST`, `ICE_SERVERS`, `VC_TEST_DICE` and starts the app. |
-| `app.ts` | One HTTP server: static client files (path traversal blocked, SPA fallback, cache headers), `GET /health`, WebSocket `/ws` with ping/pong. Ticks the hub 15 times a second. |
-| `hub.ts` | All connected players. Rate limit per connection (token bucket), join with a unique name and random spawn, state and snapshots (changed players every tick, everyone every 2 s), avatar changes, chat (history of 50, one message per 600 ms), horn, voice signalling relay, combat (shots, damage, knock-outs, respawn, regeneration). |
+| `app.ts` | One HTTP server: static client files (path traversal blocked, SPA fallback, cache headers), `GET /health`, WebSocket `/ws` with ping/pong. Ticks every room 15 times a second. |
+| `rooms.ts` | `Rooms`: one `Hub` per room. The public city always exists; private rooms are made on `create` and removed after 5 minutes empty (at most 300 rooms of 24 people). `Session` routes one socket: its `join` picks the room (and later moves it), every other message goes to that room's hub. |
+| `hub.ts` | All players in one room. Rate limit per connection (token bucket), join with a unique name and random spawn, state and snapshots (changed players every tick, everyone every 2 s), avatar changes, chat (history of 50, one message per 600 ms), horn, voice signalling relay, combat (shots, damage, knock-outs, respawn, regeneration). |
 | `games.ts` | `GameManager`: lobbies, start, turns and moves for every game, cleanup when players leave. |
 
 Everything is in memory. Restarting the server disconnects everyone (clients reconnect automatically) and clears chat and scores.
@@ -66,6 +69,7 @@ Everything is in memory. Restarting the server disconnects everyone (clients rec
 | `town.ts`, `animals.ts` | Windows, doors and nearest shop signs (and hiding them when the camera is inside a building); animal models and calls. |
 | `games.ts`, `moreGames.ts`, `ludoBoard.ts`, `ludoSvg.ts` | Games panel and boards. |
 | `combat.ts`, `bullets.ts` | Weapons, firing, aim dot, health HUD, kill feed, scoreboard, knock-out screen; pooled bullets, muzzle flashes and impact puffs. |
+| `rooms.ts` | `RoomControl`: the room button, the Rooms panel (public, create, join with a code, invite link) and the `?room=CODE` page address. |
 | `screenGate.ts` | Phones: "Tap to play" (full screen and landscape lock) and the rotate screen. |
 | `style.css`, `../index.html` | All styles (desktop, `body.touch`, short screens) and the static HUD markup. |
 

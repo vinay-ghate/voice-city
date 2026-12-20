@@ -42,8 +42,10 @@ test('animals roam and make sounds you can hear when close', async ({ page }) =>
 
 test('animals move over time', async ({ page }) => {
   await ready(page);
+  // animals pause now and then (grazing), so wait for the move instead of checking after a fixed time
   const a = await page.evaluate(() => (window as any).__vc.animals.pose(1));
-  await page.waitForTimeout(2500);
-  const b = await page.evaluate(() => (window as any).__vc.animals.pose(1));
-  expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(0.5);
+  await expect.poll(async () => {
+    const b = await page.evaluate(() => (window as any).__vc.animals.pose(1));
+    return Math.hypot(a.x - b.x, a.z - b.z);
+  }, { timeout: 20000 }).toBeGreaterThan(0.5);
 });
