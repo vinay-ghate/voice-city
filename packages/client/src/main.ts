@@ -213,7 +213,7 @@ if (isNew) hud.toast(`Welcome, ${profile.avatar.name}. Click your name to custom
 
 const input = new Input(world.renderer.domElement, {
   onVehicle: setVehicle, onHorn: doHorn, onMic: () => { void toggleMic(); }, onRotate: (a, b) => cam.rotate(a, b), onZoom: (d) => cam.zoom(d),
-}, hud.joystick);
+}, hud.joystick, hud.joyZone);
 
 let sentAt = 0, sentX = NaN, sentZ = NaN, sentRy = NaN, sentV = '';
 function sendState(force = false) {
@@ -281,6 +281,7 @@ net.start();
   audioState: () => getAudioContext().state,
   /** visible thin flat meshes lying on the ground near the player (the old aim line), for tests */
   groundLines: () => world.scene.children.filter((o) => (o as THREE.Mesh).isMesh && o.visible && (o as THREE.Mesh).geometry?.type === 'PlaneGeometry' && Math.abs(o.position.x - me.x) < 1 && Math.abs(o.position.z - me.z) < 1).length,
+  get joy() { return { ...input.joy }; },
   get gate() { return screenGate.state; },
   get bumps() { return bumps; },
   horn: { get heard() { return hornsHeard; }, get played() { return hornsPlayed; }, press: () => doHorn() }, settings,
