@@ -29,15 +29,40 @@ describe('practice mode', () => {
     expect(of('practice')[0]).toMatchObject({ kills: 0, next: 10 });
   });
 
-  it('bots spawn away from you, outside the safe zone, and come after you', () => {
-    const { c, send, bots, run } = setup(2);
-    send({ t: 'state', state: { x: -20, z: -60, ry: 0, v: 'walk', s: 0 } });
-    const dist = () => Math.min(...bots().map((b) => Math.hypot(b.player!.state.x + 20, b.player!.state.z + 60)));
+  it('bots spawn away from you and roam the city instead of following you', () => {
+    const { send, bots, run } = setup(2);
+    const hide = () => send({ t: 'state', state: { x: 2, z: 2, ry: 0, v: 'walk', s: 0 } });   // in the safe zone: nobody hunts you
+    hide();
     for (const b of bots()) expect(inSafeZone(b.player!.state.x, b.player!.state.z)).toBe(false);
-    const start = dist();
-    run(6000);
-    expect(dist()).toBeLessThan(start - 5);
-    expect(c.player!.c.alive).toBe(true);
+    const travelled = new Map<string, number>(), last = new Map<string, { x: number; z: number }>();
+    let near = 0, samples = 0;
+    run(30000, () => {
+      hide();
+      for (const b of bots()) {
+        const p = b.player!.state, q = last.get(b.id);
+        if (q) travelled.set(b.id, (travelled.get(b.id) ?? 0) + Math.hypot(p.x - q.x, p.z - q.z));
+        last.set(b.id, { x: p.x, z: p.z });
+        samples++; if (Math.hypot(p.x - 2, p.z - 2) < 20) near++;
+      }
+    });
+    for (const d of travelled.values()) expect(d).toBeGreaterThan(30);   // they keep walking around
+    expect(near / samples).toBeLessThan(0.3);                            // and do not crowd around you
+  });
+
+  it('a bot that spots you nearby chases you, and only shoots after its reaction delay', () => {
+    const { send, of, bots, run } = setup(2);
+    const place = () => send({ t: 'state', state: { x: -20, z: -60, ry: 0, v: 'walk', s: 0 } });
+    place();
+    const b = bots()[0];
+    b.player!.state = { ...b.player!.state, x: -20, z: -32 }; b.player!.c.w = 'pistol';   // 28 m: inside its 30 m sight
+    b.bot!.engaged = false; b.bot!.seenAt = -1;
+    run(800, place);
+    expect(b.bot!.engaged).toBe(true);
+    expect(Math.hypot(b.player!.state.x + 20, b.player!.state.z + 60)).toBeLessThan(26);   // came closer
+    expect(of('shot').filter((m) => m.id === b.id)).toHaveLength(0);                       // not yet: 1.5 s delay
+    run(6000, place);
+    const shots = of('shot').filter((m) => m.id === b.id);
+    expect(shots.length).toBeGreaterThan(0);
   });
 
   it('bots shoot you once they find you, with bot damage scaled by the level', () => {

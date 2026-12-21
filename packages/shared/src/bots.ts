@@ -4,7 +4,7 @@ import { randomSpawn } from './world';
 import { wrapPi } from './movement';
 
 /**
- * Practice mode: bots that hunt you in a room of your own. They get harder with every 10 bots you knock out: more of them, faster,
+ * Practice mode: bots that roam the whole city in a room of your own and hunt you when they spot you nearby. They get harder with every 10 bots you knock out: more of them, faster,
  * quicker to react, better aim, stronger guns, and they take less damage.
  */
 /** Knock out this many bots to reach the next level. */
@@ -23,6 +23,8 @@ export interface PracticeSpec {
   aimError: number;
   /** how long a bot needs to react after it first sees you */
   reactMs: number;
+  /** how far away a bot notices you (it also has to see you); it gives up the chase beyond sight x LOSE_FACTOR */
+  sight: number;
   /** time between shots = weapon rate x this */
   fireMul: number;
   /** damage a bot deals = weapon damage x this */
@@ -37,6 +39,11 @@ export interface PracticeSpec {
   retreat: boolean;
 }
 
+/** A bot that is chasing you gives up once you are this many times its sight range away. */
+export const LOSE_FACTOR = 1.5;
+/** A bot picks a new place to walk to after this long, even if it has not got there. */
+export const WANDER_MS = 25_000;
+
 /** Level 1 at the start, one more per PRACTICE_KILLS_PER_LEVEL knock-outs, up to PRACTICE_MAX_LEVEL. */
 export function practiceLevel(kills: number, perLevel = PRACTICE_KILLS_PER_LEVEL): number {
   return Math.max(1, Math.min(PRACTICE_MAX_LEVEL, 1 + Math.floor(Math.max(0, kills) / Math.max(1, perLevel))));
@@ -50,16 +57,18 @@ export function killsForNextLevel(level: number, perLevel = PRACTICE_KILLS_PER_L
 export function practiceSpec(level: number): PracticeSpec {
   const l = Math.max(1, Math.min(PRACTICE_MAX_LEVEL, Math.floor(level)));
   const k = l - 1;
-  const weapons: WeaponKind[] = ['pistol'];
-  if (l >= 2) weapons.push('smg');
-  if (l >= 3) weapons.push('shotgun');
-  if (l >= 5) weapons.push('sniper');
+  // better guns unlock with the level: fists and a pistol at first, the sniper last
+  const weapons: WeaponKind[] = ['fists', 'pistol'];
+  if (l >= 3) weapons.push('smg', 'water');
+  if (l >= 5) weapons.push('shotgun');
+  if (l >= 7) weapons.push('sniper');
   return {
     level: l,
     bots: Math.min(6, 1 + Math.ceil(l / 2)),
     speed: Math.round((3.2 + 0.3 * k) * 100) / 100,
     aimError: Math.round(Math.max(0.03, 0.3 - 0.03 * k) * 1000) / 1000,
-    reactMs: Math.max(150, 900 - 80 * k),
+    reactMs: Math.max(400, 1500 - 120 * k),                  // 1.5 s to react at level 1, 0.42 s at 10
+    sight: Math.round(30 + (25 * k) / 9),                    // notices you within 30 m at level 1, 55 m at 10
     fireMul: Math.round(Math.max(1, 2.2 - 0.15 * k) * 100) / 100,
     damageMul: Math.round((0.3 + 0.04 * k) * 100) / 100,   // bot bullets are weak: 30% of normal at level 1, 66% at 10
     armor: Math.round((1.2 - 0.06 * k) * 100) / 100,
@@ -76,8 +85,10 @@ export function botVehicle(spec: PracticeSpec): VehicleDef {
 
 /** What a bot remembers between ticks. */
 export interface BotMemory {
-  /** wander point when it has nobody to hunt */
-  wx: number; wz: number;
+  /** wander point when it has nobody to hunt, and when to pick a new one */
+  wx: number; wz: number; wanderUntil: number;
+  /** it has noticed the target and is chasing it */
+  engaged: boolean;
   /** strafe side, +1 or -1, and when to switch */
   side: number; sideUntil: number;
   /** when it first saw the target this time, or -1 */
@@ -90,7 +101,7 @@ export interface BotMemory {
 }
 
 export function newBotMemory(x: number, z: number): BotMemory {
-  return { wx: x, wz: z, side: 1, sideUntil: 0, seenAt: -1, lastShot: -1e9, checkAt: 0, checkX: x, checkZ: z, detourUntil: 0, detourYaw: 0, wanted: false };
+  return { wx: x, wz: z, wanderUntil: 0, engaged: false, side: 1, sideUntil: 0, seenAt: -1, lastShot: -1e9, checkAt: 0, checkX: x, checkZ: z, detourUntil: 0, detourYaw: 0, wanted: false };
 }
 
 export interface BotSelf { x: number; z: number; hp: number; w: WeaponKind }
@@ -112,12 +123,16 @@ export function lineOfSight(ax: number, az: number, bx: number, bz: number): boo
 
 /**
  * One thinking step for a bot (pure: the result depends only on the inputs and rng; memory is updated in place).
- * Hunts the target when it is out of the safe zone: walks around buildings, keeps its weapon's distance, side-steps
+ * Roams the whole city (random road points) until it notices the target: within its sight range, in line of sight and\n * out of the safe zone. Then it chases until the target is LOSE_FACTOR x sight away: walks around buildings, keeps its weapon's distance, side-steps
  * and backs off when hurt (higher levels), and shoots after a reaction delay with an aim mistake that shrinks per level.
  */
 export function botThink(me: BotSelf, mem: BotMemory, target: BotTarget | null, spec: PracticeSpec, now: number, rng: () => number): BotDecision {
   const out: BotDecision = { dx: 0, dz: 0, shoot: false, yaw: 0, face: false };
-  const hunting = !!target && target.alive && !inSafeZone(target.x, target.z);
+  const avail = !!target && target.alive && !inSafeZone(target.x, target.z);
+  const dist = target ? Math.hypot(target.x - me.x, target.z - me.z) : Infinity;
+  if (!avail || dist > spec.sight * LOSE_FACTOR) mem.engaged = false;
+  else if (!mem.engaged && dist <= spec.sight && lineOfSight(me.x, me.z, target!.x, target!.z)) mem.engaged = true;
+  const hunting = mem.engaged;
 
   // unstuck: if it barely moved for a while, walk a random way for a moment
   if (now >= mem.checkAt) {
@@ -129,7 +144,8 @@ export function botThink(me: BotSelf, mem: BotMemory, target: BotTarget | null, 
   let dirYaw: number | null = null;
   if (!hunting) {
     mem.seenAt = -1;
-    if (Math.hypot(mem.wx - me.x, mem.wz - me.z) < 3) { const p = randomSpawn(rng); mem.wx = p.x; mem.wz = p.z; }
+    // anywhere in the city, not toward the player
+    if (Math.hypot(mem.wx - me.x, mem.wz - me.z) < 3 || now >= mem.wanderUntil) { const p = randomSpawn(rng); mem.wx = p.x; mem.wz = p.z; mem.wanderUntil = now + WANDER_MS; }
     dirYaw = Math.atan2(mem.wx - me.x, mem.wz - me.z);
   } else {
     const t = target!;
@@ -140,7 +156,8 @@ export function botThink(me: BotSelf, mem: BotMemory, target: BotTarget | null, 
       if (mem.seenAt < 0) mem.seenAt = now;
       out.face = true;
       const pref = preferredRange(me.w);
-      let radial = d > pref + 2 ? 1 : d < pref - 2 ? -1 : 0;
+      // close in until well inside the weapon's reach (fists reach only 2.4 m), back off if much too close
+      let radial = d > Math.min(pref + 2, WEAPONS[me.w].range * 0.85) ? 1 : d < pref - 2 ? -1 : 0;
       if (spec.retreat && me.hp < 30) radial = -1;
       let tangent = 0;
       if (spec.strafe) {

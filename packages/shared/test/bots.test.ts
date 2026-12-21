@@ -32,15 +32,17 @@ describe('practice difficulty', () => {
       expect(b.speed).toBeGreaterThan(a.speed);
       expect(b.aimError).toBeLessThanOrEqual(a.aimError);
       expect(b.reactMs).toBeLessThanOrEqual(a.reactMs);
+      expect(b.sight).toBeGreaterThanOrEqual(a.sight);
       expect(b.fireMul).toBeLessThanOrEqual(a.fireMul);
       expect(b.damageMul).toBeGreaterThan(a.damageMul);
       expect(b.armor).toBeLessThan(a.armor);
       expect(b.weapons.length).toBeGreaterThanOrEqual(a.weapons.length);
     }
     const first = practiceSpec(1), last = practiceSpec(10);
-    expect(first).toMatchObject({ bots: 2, reactMs: 900, strafe: false, retreat: false, weapons: ['pistol'] });
+    expect(first).toMatchObject({ bots: 2, reactMs: 1500, sight: 30, strafe: false, retreat: false, weapons: ['fists', 'pistol'] });
     expect(last).toMatchObject({ bots: 6, strafe: true, retreat: true });
-    expect(last.weapons).toEqual(['pistol', 'smg', 'shotgun', 'sniper']);
+    expect(last).toMatchObject({ reactMs: 420, sight: 55 });
+    expect(last.weapons).toEqual(['fists', 'pistol', 'smg', 'water', 'shotgun', 'sniper']);
     expect(last.aimError).toBeLessThan(first.aimError / 3);
     expect(last.damageMul).toBeGreaterThan(first.damageMul * 2 - 0.01);
   });
@@ -80,10 +82,52 @@ describe('bot brain', () => {
     expect(hard.worst).toBeLessThan(easy.worst);
   });
 
-  it('walks toward you when far away and keeps its distance when close', () => {
+  it('better guns unlock with the level: fists and pistol first, sniper last', () => {
+    expect(practiceSpec(1).weapons).toEqual(['fists', 'pistol']);
+    expect(practiceSpec(2).weapons).toEqual(['fists', 'pistol']);
+    expect(practiceSpec(3).weapons).toEqual(['fists', 'pistol', 'smg', 'water']);
+    expect(practiceSpec(5).weapons).toContain('shotgun');
+    expect(practiceSpec(6).weapons).not.toContain('sniper');
+    expect(practiceSpec(7).weapons).toContain('sniper');
+  });
+
+  it('roams the city when you are out of its sight range, chases when it spots you, gives up when you get far away', () => {
+    const spec = practiceSpec(1), mem = newBotMemory(me.x, me.z), rng = mulberry32(2);
+    // 60 m away on the same open road: beyond its 30 m sight, so it is not hunting and does not face you
+    const far = botThink({ ...me }, mem, { x: -20, z: 0, alive: true }, spec, 0, rng);
+    expect(mem.engaged).toBe(false);
+    expect(far.face).toBe(false);
+    expect(far.shoot).toBe(false);
+    // it heads for a wander point, not for you
+    expect(Math.hypot(mem.wx - me.x, mem.wz - me.z)).toBeGreaterThan(3);
+    // 25 m away and in view: it notices you and walks toward you
+    const near = botThink({ ...me }, mem, { x: -20, z: -35, alive: true }, spec, 100, rng);
+    expect(mem.engaged).toBe(true);
+    expect(near.face).toBe(true);
+    expect(near.dz).toBeGreaterThan(0.5);
+    // still chasing at 40 m (inside 1.5 x sight), gives up at 50 m
+    botThink({ ...me }, mem, { x: -20, z: -20, alive: true }, spec, 200, rng);
+    expect(mem.engaged).toBe(true);
+    botThink({ ...me }, mem, { x: -20, z: -10, alive: true }, spec, 300, rng);
+    expect(mem.engaged).toBe(false);
+  });
+
+  it('wander points cover the whole city, so bots spread out instead of following you', () => {
+    const rng = mulberry32(11), spec = practiceSpec(1);
+    const pts: { x: number; z: number }[] = [];
+    for (let i = 0; i < 60; i++) {
+      const mem = newBotMemory(0, 0); mem.wx = 0; mem.wz = 0;
+      botThink({ x: 50, z: 50, hp: 100, w: 'pistol' }, mem, null, spec, 0, rng);
+      pts.push({ x: mem.wx, z: mem.wz });
+    }
+    expect(Math.min(...pts.map((p) => p.x))).toBeLessThan(-50);
+    expect(Math.max(...pts.map((p) => p.x))).toBeGreaterThan(50);
+    expect(Math.min(...pts.map((p) => p.z))).toBeLessThan(-50);
+    expect(Math.max(...pts.map((p) => p.z))).toBeGreaterThan(50);
+  });
+
+  it('keeps its distance when close', () => {
     const spec = practiceSpec(1);
-    const far = botThink({ ...me }, newBotMemory(me.x, me.z), { x: -20, z: 0, alive: true }, spec, 0, mulberry32(2));
-    expect(far.dz).toBeGreaterThan(0.5);                           // target is toward +z
     const close = botThink({ ...me }, newBotMemory(me.x, me.z), { x: -20, z: -58, alive: true }, spec, 0, mulberry32(2));
     expect(close.dz).toBeLessThan(0);                              // backs off to pistol range
   });
@@ -122,5 +166,23 @@ describe('bot brain', () => {
       expect(inSafeZone(p.x, p.z)).toBe(false);
       expect(Math.hypot(p.x + 20, p.z + 20)).toBeGreaterThanOrEqual(30);
     }
+  });
+});
+
+describe('bot with fists', () => {
+  it('walks right up to you and punches (it does not stop just out of reach)', () => {
+    const spec = practiceSpec(1), mem = newBotMemory(-20, -60), rng = mulberry32(12);
+    const self = { x: -20, z: -60, hp: 100, w: 'fists' as const };
+    const target = { x: -20, z: -57, alive: true };              // 3 m: out of a 2.4 m punch
+    const d = botThink(self, mem, target, spec, 0, rng);
+    expect(d.dz).toBeGreaterThan(0.5);
+    // walk it in, step by step, and it punches once in reach and past its reaction time
+    let punched = false;
+    for (let t = 0; t < 4000 && !punched; t += 66) {
+      const o = botThink(self, mem, target, spec, t, rng);
+      self.z += o.dz * 3.2 * 0.066;
+      if (o.shoot) { punched = true; expect(Math.hypot(target.x - self.x, target.z - self.z)).toBeLessThanOrEqual(2.4); expect(t).toBeGreaterThanOrEqual(spec.reactMs); }
+    }
+    expect(punched).toBe(true);
   });
 });

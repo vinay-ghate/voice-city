@@ -34,13 +34,20 @@ test('practice: bots spawn, hunt and hurt you, can be knocked out, get harder wi
   await expect(page.locator('#panelBody .item').first()).toContainText('practice bot');
   await expect(page.locator('#panelBody [data-mute]')).toHaveCount(0);
 
-  // out on the road the bots come for you and shoot
-  await page.evaluate(() => (window as any).__vc.teleport(-20, -60, 0));
-  const start = await bots(page);
-  const nearest = async () => Math.min(...(await bots(page)).map((b: any) => Math.hypot(b.x - (-20), b.z - (-60))));
-  const d0 = Math.min(...start.map((b: any) => Math.hypot(b.x + 20, b.z + 60)));
-  await expect.poll(nearest, { timeout: 30000 }).toBeLessThan(d0 - 5);
-  await expect.poll(() => vc(page, '__vc.combat.me.hp < 100 || __vc.combat.me.deaths > 0'), { timeout: 40000 }).toBe(true);
+  // bots roam the city; walk up to one (about 9 m away, in the open) and it notices you and fights
+  await expect.poll(async () => {
+    await page.evaluate(() => {
+      const v = (window as any).__vc;
+      if (!v.combat.me.alive) return;
+      const b = v.players().find((x: any) => x.bot && x.alive);
+      if (!b) return;
+      const free = (x: number, z: number) => Math.abs(x) < 95 && Math.abs(z) < 95 && Math.hypot(x, z) > 15 &&
+        !v.colliders.some((c: any) => Math.abs(x - c.x) < c.w / 2 + 1 && Math.abs(z - c.z) < c.d / 2 + 1);
+      const spot = [[9, 0], [-9, 0], [0, 9], [0, -9]].map(([dx, dz]) => [b.x + dx, b.z + dz]).find(([x, z]) => free(x, z));
+      if (spot) v.teleport(spot[0], spot[1]);
+    });
+    return vc(page, '__vc.combat.me.hp < 100 || __vc.combat.me.deaths > 0');
+  }, { timeout: 60000, intervals: [3000] }).toBe(true);
   await page.screenshot({ path: 'test-results/practice.png' });
 
   // time alone does not make it harder
