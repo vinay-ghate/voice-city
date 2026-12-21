@@ -37,7 +37,7 @@ browser <--- WebRTC audio, peer to peer (server only relays the signalling) --->
 | `combat.ts` | Weapons (damage, rate, range, spread, fall-off), `resolveShot` (aim cone, range, walls), `regen`, safe zone, timings. |
 | `town.ts` | Indian-style shop names and the window, door and sign layout per building. |
 | `animals.ts` | Animals' paths and call times as functions of the clock. |
-| `bots.ts` | Practice mode: `practiceLevel` (one level per 10 of your knock-outs, up to 10), `killsForNextLevel`, `practiceSpec` (bots out, speed, reaction time, aim error, fire rate, damage dealt (30% of normal at level 1, 66% at 10) and taken, weapons, side-stepping, backing off when hurt), `botThink` (one pure thinking step: wander, hunt, steer around buildings, keep weapon range, shoot only with line of sight), `botSpawn`. |
+| `bots.ts` | Practice mode: `practiceLevel` (one level per 10 of your knock-outs, up to 10), `killsForNextLevel`, `practiceSpec` (bots out, speed, sight range, reaction time, aim error, fire rate, damage dealt (30% of normal at level 1, 66% at 10) and taken, weapons unlocked by level (fists and pistol, then SMG and water blaster, shotgun, sniper), side-stepping, backing off when hurt), `botThink` (one pure thinking step: roam the whole city, notice you within its sight range and line of sight, wait its reaction time, hunt until you are 1.5 x sight away, steer around buildings, keep weapon range, shoot only with line of sight), `botSpawn`. |
 | `rooms.ts` | Room kinds (public, private, practice), 5-character codes (`makeRoomCode`, `normalizeRoomCode`), limits, `sanitizeRoomChoice`. |
 
 ## packages/server/src
