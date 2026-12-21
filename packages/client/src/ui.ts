@@ -7,6 +7,7 @@ export class Hud {
   readonly vehiclesEl = $('vehicles');
   readonly minimap = $<HTMLCanvasElement>('minimap');
   readonly joystick = $('joystick');
+  readonly joyZone = $('joyZone');
   private panelEl = $('panel');
   private panelTitle = $('panelTitle');
   private panelBody = $('panelBody');
@@ -22,7 +23,7 @@ export class Hud {
     if (matchMedia('(hover: none) and (pointer: coarse)').matches) { this.joystick.hidden = false; document.body.classList.add('touch'); }
     const hints: Record<string, string> = { me: 'Edit your avatar', btnChat: 'Global chat (Enter)', btnPeople: 'People nearby, mute', btnMic: 'Talk (M)', btnHelp: 'Help and settings', btnGames: 'Play games', btnRoom: 'Rooms: public, private, practice' };
     for (const [id, text] of Object.entries(hints)) { const b = document.getElementById(id); if (b) b.dataset.hint = text; }
-    for (const [id, text] of [['minimapHint', 'Minimap: people near you'], ['joyHint', 'Stick: up/down move, left/right turn']]) { const d = document.createElement('div'); d.id = id; d.className = 'hint-chip'; d.textContent = text; document.getElementById('hud')!.appendChild(d); }
+    for (const [id, text] of [['minimapHint', 'Minimap: people near you'], ['joyHint', 'Stick: touch anywhere here. Up/down move, left/right turn']]) { const d = document.createElement('div'); d.id = id; d.className = 'hint-chip'; d.textContent = text; document.getElementById('hud')!.appendChild(d); }
   }
 
   private hornBtn: HTMLButtonElement | null = null;

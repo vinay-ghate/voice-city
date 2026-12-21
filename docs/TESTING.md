@@ -20,6 +20,7 @@
 | Players find each other by moving; movement, vehicle and renames sync | `e2e/multiplayer.spec.ts` |
 | Minimap shows nearby people only | `e2e/multiplayer.spec.ts`, `client/test/minimap.test.ts` |
 | Voice only for nearby people, quieter with distance, mic on/off | `e2e/voice.spec.ts` |
+| Phones: floating joystick appears under the left thumb, full speed after about 40 px, returns when lifted | `e2e/touch.spec.ts`, `client/test/joystick.test.ts` |
 | Mute a person | `e2e/voice.spec.ts` |
 | Private rooms: everyone hears everyone at full volume at any distance; public city stays proximity | `e2e/voice.spec.ts` (private room test), `client/test/voice.test.ts`, `shared/test/voice.test.ts` |
 | Tag, Ludo lobbies and play | `e2e/games.spec.ts`, `shared/test/games.test.ts`, `server/test/hub.test.ts` |

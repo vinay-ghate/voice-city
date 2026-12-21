@@ -150,6 +150,12 @@ body.touch #vehicles { display: none; }
 body.touch #btnWeapon kbd, body.touch .weapon-row kbd { display: none; }
 body.touch #joystick { left: calc(18px + env(safe-area-inset-left)); bottom: calc(18px + env(safe-area-inset-bottom)); width: 132px; height: 132px; }
 body.touch #joystick .knob { width: 54px; height: 54px; }
+/* floating stick: a thumb anywhere in the lower left grabs it (buttons above it in the page still win) */
+#joyZone { display: none; }
+body.touch #joyZone { display: block; position: absolute; left: 0; bottom: 0; width: 42vw; top: 160px; touch-action: none; }
+body.touch #joystick { opacity: .7; transition: opacity .15s; }
+body.touch #joystick.active { opacity: 1; transition: none; }
+#joystick .knob { pointer-events: none; }
 body.touch #btnFire { right: calc(18px + env(safe-area-inset-right)); bottom: calc(20px + env(safe-area-inset-bottom)); width: 88px; height: 88px; font-size: 17px; }
 body.touch #touchPad { display: flex; gap: 10px; position: absolute; right: calc(18px + env(safe-area-inset-right)); bottom: calc(124px + env(safe-area-inset-bottom)); }
 body.touch #touchPad button { width: 56px; height: 56px; min-height: 0; padding: 0; border-radius: 50%; font-size: 12px; }

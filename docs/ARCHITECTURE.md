@@ -61,7 +61,7 @@ Everything is in memory. Restarting the server disconnects everyone (clients rec
 | `scene.ts` | Renderer, lights, ground, roads, instanced buildings and trees, fountain, fence, safe-zone ring; `ChaseCamera`. |
 | `models.ts` | Low-poly avatars (merged geometry, one draw call per part), vehicles with wheels, weapons in the hand, name labels, health bars, poses (walk, sit, skate, knocked out); `PlayerModel`. |
 | `remote.ts` | Other players: models, interpolation, combat state, respawn jumps. |
-| `input.ts` | Keyboard, mouse drag, wheel, touch drag and pinch, on-screen joystick. |
+| `input.ts` | Keyboard, mouse drag, wheel, touch drag and pinch, floating on-screen joystick (`joyValue`: dead zone, full speed at 30% of the stick width). |
 | `ui.ts` | `Hud` (static HUD in `index.html`, panels, toasts, hints) and the `el()` helper that builds DOM safely. |
 | `editor.ts`, `profile.ts`, `settings.ts` | Avatar editor; profile and settings in `localStorage`. |
 | `help.ts` | Help panel: settings, voice check, controls, button guide, About. |
